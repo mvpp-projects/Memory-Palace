@@ -16,12 +16,12 @@ function App() {
           far: 2000,
         }}
       >
-        <color attach="background" args={["#060912"]} />
+        <color attach="background" args={["#03060f"]} />
 
-        <hemisphereLight args={[0xb9adff, 0x15101f, 1.45]} />
-        <directionalLight position={[6, 8, 7]} intensity={2.2} color="#ffffff" />
-        <pointLight position={[-8, -3, -5]} intensity={4.2} distance={80} color="#8f7bff" />
-        <pointLight position={[8, 2, 4]} intensity={2.8} distance={70} color="#22d9ff" />
+        <hemisphereLight args={[0xb9adff, 0x15101f, 0.85]} />
+        <directionalLight position={[4.5, 6, 7]} intensity={2.6} color="#ffffff" />
+        <pointLight position={[-4, 2.5, 4]} intensity={3.2} distance={18} color="#8f7bff" />
+        <pointLight position={[2, 3, -6]} intensity={4} distance={20} color="#22d9ff" />
 
         <Suspense fallback={null}>
           <Center>
@@ -46,4 +46,4 @@ function App() {
   );
 }
 
-export default App;
+export default App; 
