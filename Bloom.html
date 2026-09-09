@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Memory Palace — Brain Explosion & Fragment Explorer</title>
+  <meta name="theme-color" content="#060912" />
+  <style>
+    :root {
+      --ink: #060912;
+      --panel: rgba(8, 15, 29, 0.72);
+      --line: rgba(124, 232, 255, 0.27);
+      --cyan: #7ce8ff;
+      --violet: #9f8bff;
+      --mist: #dff7ff;
+      --muted: #7595a7;
+      --serif: Georgia, 'Times New Roman', serif;
+      --sans: 'Trebuchet MS', 'Segoe UI', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      min-height: 100%;
+      margin: 0;
+    }
+
+    body {
+      overflow: hidden;
+      color: var(--mist);
+      background: var(--ink);
+      font-family: var(--sans);
+      letter-spacing: 0.02em;
+    }
+
+    body::before,
+    body::after {
+      position: fixed;
+      inset: -30%;
+      z-index: -1;
+      pointer-events: none;
+      content: '';
+    }
+
+    body::before {
+      background:
+        radial-gradient(ellipse at 28% 45%, rgba(69, 215, 255, 0.12), transparent 34%),
+        radial-gradient(ellipse at 76% 70%, rgba(159, 139, 255, 0.13), transparent 29%);
+      animation: drift 18s ease-in-out infinite alternate;
+    }
+
+    body::after {
+      background: conic-gradient(from 110deg at 50% 50%, transparent, rgba(72, 198, 218, 0.045), transparent 28%, rgba(159, 139, 255, 0.06), transparent 60%);
+      animation: turn 34s linear infinite;
+    }
+
+    @keyframes drift {
+      to {
+        transform: translate3d(3%, -2%, 0) scale(1.06);
+      }
+    }
+
+    @keyframes turn {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    #scene {
+      position: fixed;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    .hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .hud>* {
+      pointer-events: auto;
+    }
+
+    header {
+      position: absolute;
+      top: 26px;
+      left: 34px;
+      right: 34px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+
+    .wordmark {
+      display: flex;
+      gap: 13px;
+      align-items: center;
+    }
+
+    .mark {
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--cyan);
+      border-radius: 50%;
+      box-shadow: 0 0 24px rgba(124, 232, 255, .32), inset 0 0 12px rgba(124, 232, 255, .25);
+      position: relative;
+    }
+
+    .mark::before,
+    .mark::after {
+      content: '';
+      position: absolute;
+      background: var(--cyan);
+      opacity: .8;
+    }
+
+    .mark::before {
+      width: 1px;
+      height: 20px;
+      top: 5px;
+      left: 15px;
+    }
+
+    .mark::after {
+      width: 20px;
+      height: 1px;
+      top: 15px;
+      left: 5px;
+    }
+
+    .wordmark strong {
+      display: block;
+      font: 700 16px var(--serif);
+      letter-spacing: .16em;
+    }
+
+    .wordmark span {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 9px;
+      letter-spacing: .28em;
+      text-transform: uppercase;
+    }
+
+    button {
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      color: var(--mist);
+      background: rgba(9, 20, 35, .5);
+      padding: 10px 15px;
+      font: 10px var(--sans);
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: border-color .2s, color .2s, background .2s, transform .2s;
+    }
+
+    button:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      background: rgba(124, 232, 255, .1);
+      transform: translateY(-1px);
+    }
+
+    .mode-box,
+    .piece-card,
+    .telemetry {
+      position: absolute;
+      bottom: 31px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 0 28px rgba(0, 0, 0, .2);
+    }
+
+    .mode-box {
+      left: 34px;
+      width: 248px;
+      padding: 15px 17px;
+    }
+
+    .eyebrow {
+      color: var(--cyan);
+      font-size: 9px;
+      letter-spacing: .23em;
+      text-transform: uppercase;
+    }
+
+    .mode-box p {
+      margin: 9px 0 0;
+      color: #a9c6d3;
+      font: 12px/1.55 var(--serif);
+    }
+
+    .piece-card {
+      left: 50%;
+      width: 215px;
+      padding: 15px 18px;
+      transform: translateX(-50%);
+    }
+
+    .piece-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+
+    .piece-number {
+      color: var(--cyan);
+      font: 22px var(--serif);
+      letter-spacing: .08em;
+    }
+
+    .piece-total {
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .piece-card h2 {
+      margin: 8px 0 0;
+      font: 16px var(--serif);
+      font-weight: 400;
+    }
+
+    .telemetry {
+      right: 34px;
+      min-width: 220px;
+      padding: 13px 15px;
+      color: var(--muted);
+      font: 10px/1.7 'Courier New', monospace;
+    }
+
+    .telemetry b {
+      color: var(--cyan);
+      font-weight: 400;
+    }
+
+    .progress {
+      position: absolute;
+      top: 50%;
+      right: 34px;
+      width: 2px;
+      height: 190px;
+      transform: translateY(-50%);
+      background: rgba(124, 232, 255, .13);
+    }
+
+    .progress-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 0%;
+      background: var(--cyan);
+      box-shadow: 0 0 13px var(--cyan);
+      transition: height .35s ease;
+    }
+
+    .progress-label {
+      position: absolute;
+      right: 9px;
+      top: -1px;
+      color: var(--muted);
+      font-size: 9px;
+      letter-spacing: .12em;
+      writing-mode: vertical-rl;
+    }
+
+    .hint {
+      position: absolute;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      color: rgba(223, 247, 255, .5);
+      font-size: 9px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .loading {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: var(--ink);
+      transition: opacity .8s;
+    }
+
+    .loading.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .loader-inner {
+      text-align: center;
+    }
+
+    .loader-orbit {
+      width: 42px;
+      height: 42px;
+      margin: 0 auto 17px;
+      border: 1px solid var(--line);
+      border-top-color: var(--cyan);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    .loader-inner p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    @media (max-width: 680px) {
+      header {
+        top: 18px;
+        left: 18px;
+        right: 18px;
+      }
+
+      .wordmark strong {
+        font-size: 14px;
+      }
+
+      .mode-box {
+        left: 18px;
+        bottom: 20px;
+        width: 200px;
+      }
+
+      .piece-card {
+        bottom: 20px;
+        width: 166px;
+      }
+
+      .telemetry {
+        right: 18px;
+        bottom: 20px;
+        min-width: 150px;
+        font-size: 8px;
+      }
+
+      .progress {
+        right: 18px;
+        height: 130px;
+      }
+
+      .hint {
+        display: none;
+      }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+
+<body>
+  <canvas id="scene" aria-label="Interactive 3D memory palace"></canvas>
+  <div class="hud">
+    <header>
+      <div class="wordmark"><i class="mark" aria-hidden="true"></i>
+        <div><strong>MEMORY PALACE</strong><span>Fragment archive / 01</span></div>
+      </div>
+      <button id="resetButton" type="button">Back to scene</button>
+    </header>
+    <section class="mode-box" aria-live="polite">
+      <div class="eyebrow" id="phaseLabel">Assembled state</div>
+      <p id="instruction">Click the brain to open the archive.</p>
+    </section>
+    <section class="piece-card" aria-live="polite">
+      <div class="piece-row"><span class="piece-number" id="pieceNumber">01</span><span class="piece-total">/ 10
+          fragments</span></div>
+      <h2 id="pieceName">The whole thought</h2>
+    </section>
+    <div class="progress" aria-label="Fragment progress"><span class="progress-label">ARCHIVE</span>
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+    <div class="telemetry">THETA <b id="thetaReadout">0.00</b><br>PHI &nbsp;&nbsp;<b id="phiReadout">0.00</b><br>TARGET
+      <b id="targetReadout">0.00 / 0.00 / 0.00</b></div>
+    <div class="hint">drag to orbit &nbsp;·&nbsp; wheel to traverse fragments</div>
+  </div>
+  <div class="loading" id="loading">
+    <div class="loader-inner">
+      <div class="loader-orbit"></div>
+      <p>Waking the archive</p>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+    const MODEL_URL = './brain_merged_animation.glb';
+    const fragmentNames = ['The whole thought', 'First light', 'Signal garden', 'The quiet room', 'Blue hour', 'Unfinished maps', 'A familiar voice', 'Soft machinery', 'Afterimage', 'The return'];
+    const clock = new THREE.Clock();
+    const pointer = new THREE.Vector2();
+    const raycaster = new THREE.Raycaster();
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x060912, 0.035);
+    const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, .1, 100);
+    camera.position.set(0, .25, 7.7);
+    const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector('#scene'), antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 1.2, .75, .18));
+
+    const modelRoot = new THREE.Group();
+    scene.add(modelRoot);
+    const fragments = [];
+    const demoTargets = [];
+    let mixer = null;
+    let explosionAction = null;
+    let animationDuration = 1;
+    let phase = 'loading';
+    let browseValue = 0;
+    let selectedIndex = 0;
+    let transition = null;
+    let drag = null;
+    const orbit = { theta: 0, phi: .04, targetTheta: 0, targetPhi: .04, radius: 7.7 };
+    const focus = { current: new THREE.Vector3(), desired: new THREE.Vector3() };
+    const lookAt = { current: new THREE.Vector3(0, 0, 0), desired: new THREE.Vector3(0, 0, 0) };
+
+    const phaseLabel = document.querySelector('#phaseLabel');
+    const instruction = document.querySelector('#instruction');
+    const pieceNumber = document.querySelector('#pieceNumber');
+    const pieceName = document.querySelector('#pieceName');
+    const progressFill = document.querySelector('#progressFill');
+    const loading = document.querySelector('#loading');
+    const thetaReadout = document.querySelector('#thetaReadout');
+    const phiReadout = document.querySelector('#phiReadout');
+    const targetReadout = document.querySelector('#targetReadout');
+
+    function setPhase(nextPhase) {
+      phase = nextPhase;
+      const copy = {
+        loading: ['Waking state', 'Preparing the archive.'],
+        assembled: ['Assembled state', 'Click the brain to open the archive.'],
+        exploding: ['Opening archive', 'Fragments are finding their places.'],
+        browse: ['Browse state', 'Scroll to traverse. Drag to orbit. Click a fragment to focus.'],
+        resetting: ['Restoring state', 'Gathering the fragments.']
+      }[phase];
+      phaseLabel.textContent = copy[0];
+      instruction.textContent = copy[1];
+      document.body.dataset.phase = phase;
+    }
+
+    function makeStars() {
+      const layers = [{ count: 900, spread: 24, size: .018, opacity: .55 }, { count: 300, spread: 15, size: .035, opacity: .8 }, { count: 80, spread: 10, size: .06, opacity: .9 }];
+      layers.forEach((layer, layerIndex) => {
+        const positions = new Float32Array(layer.count * 3);
+        for (let index = 0; index < layer.count; index++) {
+          const radius = layer.spread * (.35 + Math.random() * .65);
+          const angle = Math.random() * Math.PI * 2;
+          positions[index * 3] = Math.cos(angle) * radius;
+          positions[index * 3 + 1] = (Math.random() - .5) * layer.spread;
+          positions[index * 3 + 2] = Math.sin(angle) * radius - 5;
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const material = new THREE.PointsMaterial({ color: layerIndex === 1 ? 0x9f8bff : 0x7ce8ff, size: layer.size, transparent: true, opacity: layer.opacity, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true });
+        const stars = new THREE.Points(geometry, material);
+        stars.name = `Starfield layer ${layerIndex}`;
+        stars.userData.spin = (layerIndex + 1) * .0008;
+        scene.add(stars);
+      });
+    }
+
+    function createFragmentEffects(mesh, index) {
+      const material = new THREE.MeshPhysicalMaterial({ color: 0x6acde0, roughness: .32, metalness: .28, clearcoat: .8, clearcoatRoughness: .18, emissive: 0x103b4c, emissiveIntensity: .3, side: THREE.DoubleSide });
+      mesh.material = material;
+      mesh.userData.fragmentIndex = index;
+      mesh.userData.baseMaterial = material;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      fragments.push(mesh);
+
+      const haloMaterial = new THREE.MeshBasicMaterial({ color: index % 2 ? 0x9f8bff : 0x7ce8ff, transparent: true, opacity: .075, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false });
+      const halo = new THREE.Mesh(mesh.geometry, haloMaterial);
+      halo.name = `${mesh.name || 'fragment'} halo`;
+      halo.scale.setScalar(1.035);
+      halo.userData.isHelper = true;
+      mesh.add(halo);
+
+      const edgeMaterial = new THREE.LineBasicMaterial({ color: index % 2 ? 0x9f8bff : 0x7ce8ff, transparent: true, opacity: .33, blending: THREE.AdditiveBlending, depthWrite: false });
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 24), edgeMaterial);
+      edges.name = `${mesh.name || 'fragment'} blueprint edges`;
+      edges.scale.setScalar(1.006);
+      edges.userData.isHelper = true;
+      mesh.add(edges);
+    }
+
+    function captureTargets() {
+      demoTargets.length = 0;
+      fragments.forEach((fragment, index) => {
+        const center = new THREE.Vector3();
+        new THREE.Box3().setFromObject(fragment).getCenter(center);
+        demoTargets.push(center);
+        fragment.userData.archiveIndex = index;
+      });
+      while (demoTargets.length < 10) {
+        const angle = (demoTargets.length / 10) * Math.PI * 2;
+        demoTargets.push(new THREE.Vector3(Math.cos(angle) * .7, Math.sin(angle) * .45, 0));
+      }
+    }
+
+    function setMixerTime(value) {
+      if (!mixer) return;
+      mixer.setTime(THREE.MathUtils.clamp(value, 0, animationDuration));
+      if (explosionAction) explosionAction.paused = true;
+    }
+
+    function beginExplosion() {
+      if (phase !== 'assembled') return;
+      setPhase('exploding');
+      transition = { from: 0, to: animationDuration, started: performance.now(), duration: 1450, after: () => { browseValue = 0; selectedIndex = 0; updatePieceCard(); setPhase('browse'); } };
+    }
+
+    function beginReset() {
+      if (phase === 'resetting') return;
+      setPhase('resetting');
+      transition = { from: mixer ? mixer.time : animationDuration, to: 0, started: performance.now(), duration: 1050, after: () => { browseValue = 0; selectedIndex = 0; updatePieceCard(); setPhase('assembled'); } };
+    }
+
+    function updatePieceCard() {
+      const index = Math.max(0, Math.min(9, Math.round(browseValue)));
+      selectedIndex = index;
+      pieceNumber.textContent = String(index + 1).padStart(2, '0');
+      pieceName.textContent = fragmentNames[index];
+      progressFill.style.height = `${((index + 1) / 10) * 100}%`;
+    }
+
+    function focusFragment(index) {
+      if (phase !== 'browse') return;
+      browseValue = THREE.MathUtils.clamp(index, 0, 9);
+      updatePieceCard();
+    }
+
+    function updatePointer(event) {
+      const bounds = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
+      pointer.y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+    }
+
+    function getFragmentHit() {
+      const hit = raycaster.intersectObjects(fragments, true)[0];
+      if (!hit) return null;
+      let fragment = hit.object;
+      while (fragment && fragment.userData.fragmentIndex === undefined) fragment = fragment.parent;
+      return fragment?.userData.archiveIndex === undefined ? null : fragment;
+    }
+
+    function isBrainArea(event) {
+      const bounds = renderer.domElement.getBoundingClientRect();
+      const x = (event.clientX - bounds.left) / bounds.width;
+      const y = (event.clientY - bounds.top) / bounds.height;
+      return x > .12 && x < .88 && y > .06 && y < .9;
+    }
+
+    function updateCamera(delta) {
+      orbit.theta = THREE.MathUtils.damp(orbit.theta, orbit.targetTheta, 5, delta);
+      orbit.phi = THREE.MathUtils.damp(orbit.phi, orbit.targetPhi, 5, delta);
+      const focusIndex = phase === 'browse' ? browseValue : 0;
+      const lowerIndex = Math.floor(focusIndex);
+      const upperIndex = Math.min(9, lowerIndex + 1);
+      const blend = focusIndex - lowerIndex;
+      if (phase === 'browse' && demoTargets.length) {
+        focus.desired.lerpVectors(demoTargets[lowerIndex], demoTargets[upperIndex], blend);
+      } else focus.desired.set(0, 0, 0);
+      focus.current.lerp(focus.desired, 1 - Math.exp(-delta * 4));
+      lookAt.desired.copy(focus.current);
+      lookAt.current.lerp(lookAt.desired, 1 - Math.exp(-delta * 4));
+      const distance = orbit.radius + (phase === 'browse' ? .3 : 0);
+      const horizontal = Math.cos(orbit.phi) * distance;
+      camera.position.set(lookAt.current.x + Math.sin(orbit.theta) * horizontal, lookAt.current.y + Math.sin(orbit.phi) * distance, lookAt.current.z + Math.cos(orbit.theta) * horizontal);
+      camera.lookAt(lookAt.current);
+      thetaReadout.textContent = orbit.theta.toFixed(2);
+      phiReadout.textContent = orbit.phi.toFixed(2);
+      targetReadout.textContent = `${lookAt.current.x.toFixed(2)} / ${lookAt.current.y.toFixed(2)} / ${lookAt.current.z.toFixed(2)}`;
+    }
+
+    function updateTransition(now) {
+      if (!transition) return;
+      const progress = THREE.MathUtils.clamp((now - transition.started) / transition.duration, 0, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setMixerTime(THREE.MathUtils.lerp(transition.from, transition.to, eased));
+      if (progress === 1) { const finished = transition.after; transition = null; finished(); }
+    }
+
+    function onPointerDown(event) {
+      drag = { x: event.clientX, y: event.clientY, theta: orbit.targetTheta, phi: orbit.targetPhi, moved: false };
+      document.querySelector('#scene').setPointerCapture?.(event.pointerId);
+    }
+    function onPointerMove(event) {
+      if (!drag) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 5) drag.moved = true;
+      orbit.targetTheta = drag.theta - dx * .006;
+      orbit.targetPhi = THREE.MathUtils.clamp(drag.phi + dy * .004, -.8, .8);
+    }
+    function onPointerUp(event) {
+      if (!drag) return;
+      if (!drag.moved && phase === 'assembled') {
+        updatePointer(event);
+        if (isBrainArea(event) && getFragmentHit()) beginExplosion();
+      } else if (!drag.moved && phase === 'browse') {
+        updatePointer(event);
+        const fragment = getFragmentHit();
+        if (fragment) focusFragment(fragment.userData.archiveIndex);
+      }
+      drag = null;
+    }
+
+    document.querySelector('#scene').addEventListener('pointerdown', onPointerDown);
+    document.querySelector('#scene').addEventListener('pointermove', onPointerMove);
+    document.querySelector('#scene').addEventListener('pointerup', onPointerUp);
+    document.querySelector('#scene').addEventListener('pointercancel', () => { drag = null; });
+    document.querySelector('#scene').addEventListener('wheel', (event) => {
+      if (phase !== 'browse') return;
+      event.preventDefault();
+      browseValue = THREE.MathUtils.clamp(browseValue + event.deltaY * .006, 0, 9);
+      updatePieceCard();
+    }, { passive: false });
+    document.querySelector('#resetButton').addEventListener('click', beginReset);
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+      composer.setSize(innerWidth, innerHeight);
+    });
+
+    makeStars();
+    setPhase('loading');
+    const loader = new GLTFLoader();
+    loader.load(MODEL_URL, (gltf) => {
+      const sourceMeshes = [];
+      gltf.scene.traverse((child) => {
+        if (!child.isMesh || /cube|untitled\.015/i.test(child.name || '')) return;
+        sourceMeshes.push(child);
+      });
+      sourceMeshes.forEach((mesh) => createFragmentEffects(mesh, fragments.length));
+      modelRoot.add(gltf.scene);
+      mixer = new THREE.AnimationMixer(gltf.scene);
+      const clip = gltf.animations.find((item) => /brain|explos/i.test(item.name)) || gltf.animations[0];
+      if (clip) {
+        animationDuration = clip.duration;
+        explosionAction = mixer.clipAction(clip);
+        explosionAction.loop = THREE.LoopOnce;
+        explosionAction.clampWhenFinished = true;
+        explosionAction.play();
+        explosionAction.paused = true;
+      }
+      setMixerTime(0);
+      captureTargets();
+      updatePieceCard();
+      loading.classList.add('is-hidden');
+      setPhase('assembled');
+    }, undefined, (error) => {
+      console.error('Could not load brain_merged_animation.glb', error);
+      loading.querySelector('p').textContent = 'Archive unavailable';
+      loading.classList.add('is-hidden');
+      instruction.textContent = 'The scene loaded without its memory model.';
+      setPhase('assembled');
+    });
+
+    function render() {
+      requestAnimationFrame(render);
+      const delta = Math.min(clock.getDelta(), .05);
+      updateTransition(performance.now());
+      updateCamera(delta);
+      scene.traverse((object) => { if (object.isPoints) object.rotation.y += object.userData.spin || 0; });
+      if (phase === 'assembled') modelRoot.rotation.y += delta * .05;
+      composer.render();
+    }
+    render();
+  </script>
+</body>
+
+</html>
