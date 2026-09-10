@@ -47,7 +47,9 @@ export function Brain(props) {
           child.material = demoMaterial
         }
         if(child.name === "Brain_Part_04") {
-          child.add(holoWireframeMaterial);
+          const wireframeOverlay = new THREE.Mesh(child.geometry, holoWireframeMaterial);
+          wireframeOverlay.scale.setScalar(1.002);
+          child.add(wireframeOverlay);
         }
       }
     });

@@ -1,16 +1,46 @@
-# React + Vite
+## Changes Made
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+- Replaced the default Vite starter interface with the Memory Palace experience.
+- Added a home page with actions to enter the palace or sign in.
+- Added a shared navbar connecting the Home, Login, and Brain views.
+- Added authenticated and unauthenticated navigation states.
+- Redirected unauthenticated Brain access to the Login view.
+- Added responsive styling for desktop and mobile layouts.
+- Added a cyan and violet neon visual system shared across the app.
+- Fixed the brain wireframe overlay so it uses a proper Three.js mesh instead of adding a material directly to the scene.
+- Rebuilt the Home page with a split-screen neural hero layout.
+- Added an animated neural visual field with orbit rings and a glowing core.
+- Added a responsive bento-style feature layout for the three memory workflows.
+- Added a framed system-status panel with a pulsing readiness indicator.
+- Added glowing hover states for buttons and feature blocks.
+- Added technical metadata labels and subtle entrance animations.
+- Preserved the existing Home page copy, navigation, routing, and button actions.
+- Verified the Home page at desktop and mobile viewport sizes without horizontal overflow.
 
-Currently, two official plugins are available:
+## Validation
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- `npm run lint`
+- `npm run build`
 
-## React Compiler
+## Demo Account
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The current login is placeholder authentication. It only checks that both fields are non-empty and does not connect to a backend or store real accounts.
 
-## Expanding the ESLint configuration
+Use these demo values:
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Email: demo@memorypalace.local
+Password: memory-palace-demo
+
+Any non-empty email and password will also enter the brain view while placeholder authentication is enabled.
+
+## Main Technologies
+
+- React 19 and React DOM
+- Vite
+- JavaScript and JSX
+- CSS3 with responsive layouts and animations
+- React Three Fiber
+- Drei
+- Three.js
+- React Three Postprocessing
+- ESLint

@@ -1,13 +1,53 @@
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, Center } from "@react-three/drei";
 import { EffectComposer, Bloom } from "@react-three/postprocessing";
 import MyModel from "./components/brain";
 import CameraLogger from "./components/cameraLogger";
+import Login from "./components/Login";
+import Home from "./components/Home";
+import Navbar from "./components/Navbar";
+import "./App.css";
 
 function App() {
+  const [user, setUser] = useState(null);
+  const [view, setView] = useState("home");
+
+  function navigate(nextView) {
+    setView(nextView);
+  }
+
+  function handleLogin(nextUser) {
+    setUser(nextUser);
+    setView("brain");
+  }
+
+  function handleLogout() {
+    setUser(null);
+    setView("home");
+  }
+
+  if (view === "login") {
+    return (
+      <div className="app-shell">
+        <Navbar active="login" onNavigate={navigate} onLogout={handleLogout} />
+        <Login onLogin={handleLogin} />
+      </div>
+    );
+  }
+
+  if (view === "home") {
+    return (
+      <div className="app-shell">
+        <Navbar active="home" onNavigate={navigate} user={user} onLogout={handleLogout} />
+        <Home onNavigate={navigate} user={user} />
+      </div>
+    );
+  }
+
   return (
-    <div style={{ position: "fixed", inset: 0, backgroundColor: "#060912" }}>
+    <div className="brain-page">
+      <Navbar active="brain" onNavigate={navigate} user={user} onLogout={handleLogout} />
       <Canvas
         camera={{
           position: [7.318, 1.002, 6.56],
@@ -23,7 +63,7 @@ function App() {
         <pointLight position={[-8, -3, -5]} intensity={4.2} distance={80} color="#8f7bff" />
         <pointLight position={[8, 2, 4]} intensity={2.8} distance={70} color="#22d9ff" />
 
-        <Suspense fallback={null}>
+        <Suspense fallback={<BrainLoader />}>
           <Center>
             <MyModel />
           </Center>
@@ -42,6 +82,15 @@ function App() {
 
         <OrbitControls makeDefault enablePan={false} />
       </Canvas>
+    </div>
+  );
+}
+
+function BrainLoader() {
+  return (
+    <div className="brain-loader" role="status" aria-live="polite">
+      <span className="loader-orbit" aria-hidden="true" />
+      <span>Loading neural space</span>
     </div>
   );
 }

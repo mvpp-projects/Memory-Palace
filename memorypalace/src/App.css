@@ -6,3 +6,28 @@ html, body, #root {
   overflow: hidden;
   background-color: #060912;
 }
+
+.app-shell {
+  min-height: 100%;
+  background: #060912;
+}
+
+.brain-page {
+  position: fixed;
+  inset: 0;
+  background-color: #060912;
+}
+
+.brain-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  gap: 18px;
+  color: var(--cyan);
+  background: #060912;
+  font: 600 11px/1 "Oxanium", sans-serif;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
