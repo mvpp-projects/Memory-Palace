@@ -1,49 +1,49 @@
-import { Suspense } from "react";
-import { Canvas } from "@react-three/fiber";
-import { OrbitControls, Center } from "@react-three/drei";
-import { EffectComposer, Bloom } from "@react-three/postprocessing";
-import MyModel from "./components/brain";
-import CameraLogger from "./components/cameraLogger";
+import { lazy, Suspense, useState } from 'react';
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import Home from './components/Home';
+import Login from './components/Login';
+import Navbar from './components/Navbar';
+import './App.css';
 
-function App() {
-  return (
-    <div style={{ position: "fixed", inset: 0, backgroundColor: "#060912" }}>
-      <Canvas
-        camera={{
-          position: [7.318, 1.002, 6.56],
-          fov: 42,
-          near: 0.01,
-          far: 2000,
-        }}
-      >
-        <color attach="background" args={["#03060f"]} />
-
-        <hemisphereLight args={[0xb9adff, 0x15101f, 0.85]} />
-        <directionalLight position={[4.5, 6, 7]} intensity={2.6} color="#ffffff" />
-        <pointLight position={[-4, 2.5, 4]} intensity={3.2} distance={18} color="#8f7bff" />
-        <pointLight position={[2, 3, -6]} intensity={4} distance={20} color="#22d9ff" />
-
-        <Suspense fallback={null}>
-          <Center>
-            <MyModel />
-          </Center>
-        </Suspense>
-
-        <EffectComposer>
-          <Bloom
-            intensity={1.8}
-            luminanceThreshold={0.1}
-            luminanceSmoothing={0.9}
-            mipmapBlur
-          />
-        </EffectComposer>
-
-        <CameraLogger />
-
-        <OrbitControls makeDefault enablePan={false} />
-      </Canvas>
-    </div>
-  );
+const Palace = lazy(() => import('./Palace'));
+const sessionKey = 'memory-palace-demo-user';
+function readUser() {
+  try {
+    const user = JSON.parse(localStorage.getItem(sessionKey) || sessionStorage.getItem(sessionKey) || 'null');
+    return typeof user?.email === 'string' ? user : null;
+  } catch { return null; }
 }
-
-export default App; 
+export default function App() {
+  const [user, setUser] = useState(readUser);
+  const navigate = useNavigate();
+  const onNavigate = (page) => navigate(page === 'home' ? '/' : `/${page}`);
+  function onLogin({ email, remember }) {
+    const nextUser = { email };
+    try {
+      localStorage.removeItem(sessionKey);
+      sessionStorage.removeItem(sessionKey);
+      (remember ? localStorage : sessionStorage).setItem(sessionKey, JSON.stringify(nextUser));
+    } catch { /* Demo access still works without browser storage. */ }
+    setUser(nextUser);
+    navigate('/brain', { replace: true });
+  }
+  function onLogout() {
+    try {
+      localStorage.removeItem(sessionKey);
+      sessionStorage.removeItem(sessionKey);
+    } catch { /* Storage may be unavailable. */ }
+    setUser(null);
+    navigate('/');
+  }
+  return <div className="app-shell">
+    <Navbar user={user} onLogout={onLogout} />
+    <Suspense fallback={<main className="route-loading" role="status">Opening the palace...</main>}>
+      <Routes>
+        <Route path="/" element={<Home onNavigate={onNavigate} user={user} />} />
+        <Route path="/login" element={user ? <Navigate to="/brain" replace /> : <Login onLogin={onLogin} />} />
+        <Route path="/brain" element={<Palace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
+  </div>;
+}

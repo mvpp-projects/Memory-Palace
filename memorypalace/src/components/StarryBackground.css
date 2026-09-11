@@ -1,0 +1,4 @@
+.starry-background { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.starry-background span { position: absolute; border-radius: 50%; background: #dff7ff; box-shadow: 0 0 5px #9fbcff; animation: star-twinkle 5s ease-in-out infinite alternate; }
+@keyframes star-twinkle { from { opacity: .25; } to { opacity: .95; } }
+@media (prefers-reduced-motion: reduce) { .starry-background span { animation: none; opacity: .7; } }
