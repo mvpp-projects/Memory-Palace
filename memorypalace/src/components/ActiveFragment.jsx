@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import FragmentPhotoAnchor from './FragmentPhotoAnchor';
+import { categories } from '../data/library'; // adjust path to match where data/photos.js actually is
 
 // A separate material keeps the selected fragment distinct from the cyan collection.
 export default function ActiveFragment({ scene, fragmentName }) {

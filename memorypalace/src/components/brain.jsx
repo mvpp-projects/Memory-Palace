@@ -3,7 +3,9 @@ import { useGLTF, useAnimations } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import ActiveFragment from './ActiveFragment';
-import { fragmentIndex, normalizeFragmentName } from './fragmentPicking.mjs';
+import { fragmentIndex, normalizeFragmentName } from './fragmentPicking.mjs'
+import FragmentPhotoAnchor from './FragmentPhotoAnchor';
+import { categories } from '../data/library';
 
 export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedIndex = -1, ...props }) {
   const group = useRef();
@@ -293,7 +295,7 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
 
         edgeLines.name = `${child.name}_GlowEdges`;
         // Decorative outlines must not intercept clicks intended for a mesh.
-        edgeLines.raycast = () => {};
+        edgeLines.raycast = () => { };
 
         child.add(edgeLines);
       }
@@ -443,68 +445,68 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
     }
 
     if (cameraMove.current.active) {
-    cameraMove.current.elapsed += delta;
+      cameraMove.current.elapsed += delta;
 
-    const progress = THREE.MathUtils.clamp(
-      cameraMove.current.elapsed /
+      const progress = THREE.MathUtils.clamp(
+        cameraMove.current.elapsed /
         cameraMove.current.duration,
-      0,
-      1
-    );
-
-    const easedProgress =
-      progress < 0.5
-        ? 4 * progress * progress * progress
-        : 1 - Math.pow(-2 * progress + 2, 3) / 2;
-
-    state.camera.position.lerpVectors(
-      cameraMove.current.startPosition,
-      cameraMove.current.targetPosition,
-      easedProgress
-    );
-
-    state.camera.quaternion.slerpQuaternions(
-      cameraMove.current.startQuaternion,
-      cameraMove.current.targetQuaternion,
-      easedProgress
-    );
-
-    state.camera.zoom = THREE.MathUtils.lerp(
-      cameraMove.current.startZoom,
-      cameraMove.current.targetZoom,
-      easedProgress
-    );
-
-    state.camera.updateProjectionMatrix();
-
-    if (progress >= 1) {
-      state.camera.position.copy(
-        cameraMove.current.targetPosition
+        0,
+        1
       );
 
-      state.camera.quaternion.copy(
-        cameraMove.current.targetQuaternion
+      const easedProgress =
+        progress < 0.5
+          ? 4 * progress * progress * progress
+          : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+      state.camera.position.lerpVectors(
+        cameraMove.current.startPosition,
+        cameraMove.current.targetPosition,
+        easedProgress
       );
 
-      state.camera.zoom =
-        cameraMove.current.targetZoom;
+      state.camera.quaternion.slerpQuaternions(
+        cameraMove.current.startQuaternion,
+        cameraMove.current.targetQuaternion,
+        easedProgress
+      );
+
+      state.camera.zoom = THREE.MathUtils.lerp(
+        cameraMove.current.startZoom,
+        cameraMove.current.targetZoom,
+        easedProgress
+      );
 
       state.camera.updateProjectionMatrix();
 
-      cameraMove.current.active = false;
-      if (controls) {
-        controls.target.copy(cameraMove.current.targetLookAt);
-        // Clear any remaining drag damping before returning camera control.
-        const damping = controls.enableDamping;
-        controls.enableDamping = false;
-        controls.update();
-        controls.enableDamping = damping;
-        state.camera.position.copy(cameraMove.current.targetPosition);
-        state.camera.quaternion.copy(cameraMove.current.targetQuaternion);
-        controls.enabled = true;
+      if (progress >= 1) {
+        state.camera.position.copy(
+          cameraMove.current.targetPosition
+        );
+
+        state.camera.quaternion.copy(
+          cameraMove.current.targetQuaternion
+        );
+
+        state.camera.zoom =
+          cameraMove.current.targetZoom;
+
+        state.camera.updateProjectionMatrix();
+
+        cameraMove.current.active = false;
+        if (controls) {
+          controls.target.copy(cameraMove.current.targetLookAt);
+          // Clear any remaining drag damping before returning camera control.
+          const damping = controls.enableDamping;
+          controls.enableDamping = false;
+          controls.update();
+          controls.enableDamping = damping;
+          state.camera.position.copy(cameraMove.current.targetPosition);
+          state.camera.quaternion.copy(cameraMove.current.targetQuaternion);
+          controls.enabled = true;
+        }
       }
     }
-  }
 
 
     if (borderFade.current.active) {
@@ -797,7 +799,13 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
         onLostPointerCapture={cancelPointer}
       />
       <ActiveFragment scene={scene} fragmentName={selectedIndex >= 0 && selectedIndex < cameraViews.length - 1 ? cameraViews[selectedIndex].name : null} />
-    </group>
+
+      <FragmentPhotoAnchor
+        scene={scene}
+        fragmentName={selectedIndex >= 0 && selectedIndex < cameraViews.length - 1 ? cameraViews[selectedIndex].name : null}
+        categoryId={selectedIndex >= 0 && selectedIndex < categories.length ? categories[selectedIndex].id : null}
+        label={selectedIndex >= 0 && selectedIndex < categories.length ? categories[selectedIndex].name : null}
+      />    </group>
   );
 }
 
