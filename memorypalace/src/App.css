@@ -1,8 +1,7 @@
 :root { --nav-height: 65px; }
 .app-shell { padding-top: var(--nav-height); min-height: 100dvh; }
 .app-shell .navbar { height: var(--nav-height); }
-.app-shell .palace-layout, .app-shell .home-page { height: calc(100dvh - var(--nav-height)); }
-.app-shell .home-shell { padding-top: 36px; }
+.app-shell .palace-layout { height: calc(100dvh - var(--nav-height)); }
 .route-loading { min-height: calc(100dvh - var(--nav-height)); display: grid; place-items: center; color: #7ce8ff; }
 .nav-wordmark, .nav-link, .nav-logout { text-decoration: none; }
 @media (max-width: 850px) { .app-shell .palace-layout { height: auto; } }

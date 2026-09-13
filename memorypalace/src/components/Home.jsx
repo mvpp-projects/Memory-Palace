@@ -1,108 +1,48 @@
-import { useEffect, useState } from "react";
-import "./Home.css";
-import StarryBackground from "./StarryBackground";
+﻿import { lazy, Suspense } from 'react';
+import './Home.css';
 
-export default function Home({ onNavigate, user }) {
-  const [isReady, setIsReady] = useState(false);
+const BrainPreview = lazy(() => import('./BrainPreview'));
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setIsReady(true), 450);
-    return () => window.clearTimeout(timer);
-  }, []);
-
+export default function Home({ onNavigate }) {
   return (
-    <main className={`home-page${isReady ? " is-ready" : ""}`}>
-      <StarryBackground />
-      {!isReady && (
-        <div className="home-loader" role="status" aria-live="polite">
-          <span className="loader-orbit" />
-          <span>Waking the archive</span>
+    <main className="home-page">
+      <section className="home-preview" aria-labelledby="home-title">
+        <div className="home-preview-heading">
+          <p className="home-kicker">YOUR MEMORY PALACE</p>
+          <h1 id="home-title">Every fragment holds a story.</h1>
+          <p>A place to explore the moments that make you, you.</p>
         </div>
-      )}
-
-      <div className="home-shell">
-        <section className="home-hero home-reveal">
-          <div className="hero-copy">
-            <p className="home-kicker">Cognitive archive // 01</p>
-            <h1 className="home-brand-title">Memory Palace</h1>
-            <p className="home-intro">
-              Memory Palace turns scattered fragments into a living spatial map. Enter the
-              interactive brain to explore, arrange, and reconnect your ideas.
-            </p>
-            <div className="home-actions">
-              <button type="button" className="home-primary" onClick={() => onNavigate("brain")}>
-                {user ? "Open your brain" : "Enter the palace"}
-              </button>
-              {!user && (
-                <button type="button" className="home-secondary" onClick={() => onNavigate("login")}>
-                  Sign in
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="hero-visual" aria-hidden="true">
-            <StarryBackground />
-            <div className="neural-orbit neural-orbit-one" />
-            <div className="neural-orbit neural-orbit-two" />
-            <div className="neural-core" />
-            <span className="visual-label visual-label-top">NEURAL ACCESS</span>
-            <span className="visual-label visual-label-bottom">MEMORY FIELD / 001</span>
-          </div>
-        </section>
-
-        <section className="home-signal home-reveal" aria-label="Memory Palace status">
-          <div className="signal-status">
-            <span className="signal-label">SYSTEM STATUS</span>
-            <strong><i className="status-dot" />Ready for imprint</strong>
-          </div>
-          <div>
-            <span className="signal-label">NAVIGATION</span>
-            <strong>Spatial memory interface</strong>
-          </div>
-          <span className="signal-code">SYNC / 03.14.09</span>
-        </section>
-
-        <section className="home-identity home-reveal" aria-labelledby="home-identity-title">
-          <span className="identity-index">01 — ORIGIN POINT</span>
-          <h2 id="home-identity-title">Build a place for the thoughts worth keeping.</h2>
-          <span className="identity-rule" aria-hidden="true" />
-        </section>
-
-        <section className="home-section home-reveal" aria-labelledby="home-section-title">
-          <div className="section-heading">
-            <p className="home-kicker">A map for your mind // 02</p>
-            <h2 id="home-section-title">Think in connections, not tabs.</h2>
-          </div>
-          <div className="home-grid">
-            <article className="home-feature home-feature-wide">
-              <span className="feature-index">01 / Capture fragments</span>
-              <h3>Give loose ideas a visible place before they disappear into the noise.</h3>
-              <span className="feature-arrow" aria-hidden="true">↗</span>
-            </article>
-            <article className="home-feature">
-              <span className="feature-index">02 / Explore in 3D</span>
-              <h3>Enter the brain space and move around a living archive of your thinking.</h3>
-              <span className="feature-arrow" aria-hidden="true">↗</span>
-            </article>
-            <article className="home-feature home-feature-accent">
-              <span className="feature-index">03 / Find the thread</span>
-              <h3>Return to the ideas that matter and see how they begin to connect.</h3>
-              <span className="feature-arrow" aria-hidden="true">↗</span>
-            </article>
-          </div>
-        </section>
-
-        <section className="home-cta home-reveal">
-          <div>
-            <p className="home-kicker">Neural access // 03</p>
-            <h2>Your next thought is waiting.</h2>
-          </div>
-          <button type="button" className="home-primary" onClick={() => onNavigate("brain")}>
-            View the brain
+        <div className="home-preview-scene" aria-hidden="true">
+          <Suspense fallback={<span className="home-preview-loading">Opening a window into your memories...</span>}>
+            <BrainPreview />
+          </Suspense>
+        </div>
+        <div className="home-preview-action">
+          <button type="button" className="home-preview-enter" onClick={() => onNavigate('brain')}>
+            Enter the palace <span aria-hidden="true">↗</span>
           </button>
-        </section>
-      </div>
+          <small>Click to explore your memories</small>
+        </div>
+        <a className="home-scroll" href="#about-palace">Discover Memory Palace <span aria-hidden="true">↓</span></a>
+        <span className="home-preview-caption" aria-hidden="true">13 fragments. A world of memories.</span>
+      </section>
+
+      <section className="home-about" id="about-palace" aria-labelledby="home-about-title">
+        <p className="home-kicker">A LITTLE ABOUT THE PALACE</p>
+        <div className="home-about-intro">
+          <h2 id="home-about-title">Your memories,<br />with a place to belong.</h2>
+          <p>Memory Palace turns a photo collection into a space you can explore. An interactive brain opens into glowing fragments, each holding a category of memories — from familiar faces to places you never want to forget.</p>
+        </div>
+        <div className="home-about-steps">
+          <article><span>01</span><h3>Open your world</h3><p>Enter the brain and watch it unfold into fragments of your life.</p></article>
+          <article><span>02</span><h3>Follow a memory</h3><p>Choose a glowing fragment to browse moments from travel, family, everyday life, and more.</p></article>
+          <article><span>03</span><h3>Make it yours</h3><p>Add photos to a fragment, find a familiar moment, and keep your favorites close.</p></article>
+        </div>
+        <footer className="home-footer">
+          <p>A new way to revisit what matters.<small>A working preview. Added photos stay until you refresh.</small></p>
+          <button onClick={() => onNavigate('brain')}>Explore the brain <span aria-hidden="true">↗</span></button>
+        </footer>
+      </section>
     </main>
   );
 }

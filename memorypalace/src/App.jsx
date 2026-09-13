@@ -1,8 +1,9 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import Home from './components/Home';
 import Login from './components/Login';
 import Navbar from './components/Navbar';
+import GlowCursor from './components/GlowCursor';
 import './App.css';
 
 const Palace = lazy(() => import('./Palace'));
@@ -17,6 +18,9 @@ export default function App() {
   const [user, setUser] = useState(readUser);
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [pathname]);
   const brainActive = pathname === '/brain';
   const [brainVisited, setBrainVisited] = useState(brainActive);
   if (brainActive && !brainVisited) setBrainVisited(true);
@@ -40,6 +44,7 @@ export default function App() {
     navigate('/');
   }
   return <div className="app-shell">
+    <GlowCursor color="#22d9ff" secondaryColor="#a78bfa" trailWidth={5} trailLength={32} maxDevicePixelRatio={1} />
     <Navbar user={user} onLogout={onLogout} />
     <Suspense fallback={<main className="route-loading" role="status">Opening the palace...</main>}>
       <Routes>
