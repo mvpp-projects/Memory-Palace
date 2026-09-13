@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import Home from './components/Home';
 import Login from './components/Login';
 import Navbar from './components/Navbar';
@@ -16,6 +16,10 @@ function readUser() {
 export default function App() {
   const [user, setUser] = useState(readUser);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const brainActive = pathname === '/brain';
+  const [brainVisited, setBrainVisited] = useState(brainActive);
+  if (brainActive && !brainVisited) setBrainVisited(true);
   const onNavigate = (page) => navigate(page === 'home' ? '/' : `/${page}`);
   function onLogin({ email, remember }) {
     const nextUser = { email };
@@ -41,9 +45,13 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Home onNavigate={onNavigate} user={user} />} />
         <Route path="/login" element={user ? <Navigate to="/brain" replace /> : <Login onLogin={onLogin} />} />
-        <Route path="/brain" element={<Palace />} />
+        <Route path="/brain" element={null} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      {/* Keep the animated scene alive across navigation, loading it on first visit. */}
+      {brainVisited && <div hidden={!brainActive}>
+        <Palace active={brainActive} />
+      </div>}
     </Suspense>
   </div>;
 }

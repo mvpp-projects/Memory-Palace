@@ -1,1745 +1,832 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>Memory Palace — brain explode / browse demo</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-  :root{
-    --ink:#060912;
-    --ink-soft:#0f1a2d;
-    --cyan:#7ce8ff;
-    --cyan-dim:#2f9db6;
-    --violet:#9f8bff;
-    --mist:#dff7ff;
-    --mist-dim:#97b6c8;
-    --panel:rgba(10,20,34,.56);
-    --panel-border:rgba(124,232,255,.28);
-    --panel-glow:rgba(124,232,255,.24);
-    --shadow:0 16px 48px rgba(0,0,0,.5);
-  }
-  *{box-sizing:border-box}
-  html,body{
-    margin:0;
-    width:100%;
-    height:100%;
-    overflow:hidden;
-    background:var(--ink);
-    color:var(--mist);
-    font-family:'Space Grotesk',sans-serif;
-  }
-
-  body::before{
-    content:'';
-    position:fixed;
-    inset:-20vmax;
-    pointer-events:none;
-    z-index:0;
-  }
-  body::before{
-    background:
-      radial-gradient(34vmax 34vmax at 18% 22%, rgba(124,232,255,.16), transparent 72%),
-      radial-gradient(44vmax 44vmax at 82% 74%, rgba(159,139,255,.14), transparent 72%),
-      conic-gradient(from 230deg at 60% 42%, rgba(124,232,255,.08), transparent 32%, rgba(159,139,255,.08), transparent 72%);
-    animation:driftA 20s linear infinite alternate;
-  }
-  #scene{position:fixed;inset:0}
-  #scene canvas{display:block;cursor:grab}
-  #scene canvas.grabbing{cursor:grabbing}
-  #scene canvas.clickable{cursor:pointer}
-
-  header{
-    position:fixed;
-    top:0;left:0;right:0;
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:16px;
-    padding:20px 24px;
-    z-index:10;
-    pointer-events:none;
-  }
-  .wordmark{
-    display:flex;
-    align-items:center;
-    gap:12px;
-    font-family:'Oxanium',sans-serif;
-    font-size:18px;
-    text-transform:uppercase;
-    letter-spacing:.12em;
-    font-weight:600;
-    line-height:1;
-    white-space:nowrap;
-    text-shadow:0 0 14px rgba(124,232,255,.2);
-  }
-  .wordmark::before{
-    content:'';
-    width:28px;
-    height:1px;
-    background:linear-gradient(90deg, transparent, var(--cyan));
-    flex:0 0 auto;
-  }
-  .wordmark b{font-style:normal;font-weight:600;color:var(--mist)}
-  .wordmark i{color:var(--cyan-dim);font-style:normal;font-size:12px;letter-spacing:.2em}
-  .header-actions{
-    display:flex;
-    align-items:center;
-    gap:12px;
-    pointer-events:auto;
-  }
-  button{
-    appearance:none;
-    border:0;
-    border-bottom:1px solid rgba(124,232,255,.42);
-    background:transparent;
-    color:var(--mist);
-    border-radius:0;
-    min-height:34px;
-    padding:0 2px;
-    font:600 11px/1 'Oxanium',sans-serif;
-    letter-spacing:.14em;
-    text-transform:uppercase;
-    cursor:pointer;
-    backdrop-filter:none;
-    box-shadow:none;
-    transition:
-      color .2s ease,
-      border-color .2s ease,
-      letter-spacing .2s ease;
-  }
-  button:hover{
-    color:var(--cyan);
-    border-color:rgba(124,232,255,.8);
-    letter-spacing:.18em;
-  }
-  button:active{color:var(--mist)}
-  button:disabled{opacity:.4;cursor:not-allowed}
-
-  #mode{
-    position:fixed;
-    left:28px;
-    bottom:28px;
-    z-index:8;
-    max-width:min(460px,calc(100vw - 56px));
-    padding:0 0 0 14px;
-    border-left:1px solid rgba(124,232,255,.42);
-    background:transparent;
-    box-shadow:none;
-    backdrop-filter:none;
-    pointer-events:none;
-  }
-  #mode-title{
-    font-family:'Oxanium',sans-serif;
-    font-style:normal;
-    font-size:22px;
-    text-transform:uppercase;
-    letter-spacing:.08em;
-    margin-bottom:6px;
-    line-height:1.1;
-    text-shadow:0 0 16px rgba(124,232,255,.15);
-  }
-  #hint{
-    color:var(--mist-dim);
-    font-size:12px;
-    line-height:1.7;
-  }
-
-  #piece-card{
-    position:fixed;
-    left:50%;
-    bottom:20px;
-    transform:translateX(-50%);
-    z-index:8;
-    min-width:220px;
-    max-width:min(70vw,520px);
-    padding:8px 14px;
-    background:transparent;
-    border-top:1px solid rgba(124,232,255,.34);
-    border-bottom:1px solid rgba(124,232,255,.2);
-    border-radius:0;
-    box-shadow:none;
-    backdrop-filter:none;
-    text-align:center;
-    opacity:0;
-    transition:opacity .28s ease, transform .28s ease;
-    pointer-events:none;
-  }
-  #piece-card.show{opacity:1;transform:translateX(-50%) translateY(0)}
-  #piece-count{
-    font-size:10px;
-    letter-spacing:.16em;
-    color:var(--cyan-dim);
-    text-transform:uppercase;
-  }
-  #piece-name{
-    margin-top:6px;
-    font-size:13px;
-    letter-spacing:.03em;
-    color:var(--mist);
-    overflow:hidden;
-    text-overflow:ellipsis;
-    white-space:nowrap;
-  }
-
-  #camera-readout{
-    position:fixed;
-    right:24px;
-    bottom:24px;
-    z-index:8;
-    max-width:min(360px,calc(100vw - 48px));
-    color:rgba(223,247,255,.62);
-    font:10px/1.55 'Oxanium',sans-serif;
-    letter-spacing:.08em;
-    text-transform:uppercase;
-    white-space:pre-line;
-    opacity:0;
-    pointer-events:none;
-    transition:opacity .25s ease;
-  }
-  #camera-readout.show{opacity:1}
-
-  #progress-track{
-    position:fixed;
-    right:24px;
-    top:50%;
-    transform:translateY(-50%);
-    width:2px;
-    height:220px;
-    border-radius:0;
-    border:0;
-    background:rgba(124,232,255,.18);
-    box-shadow:none;
-    z-index:8;
-    opacity:0;
-    transition:opacity .25s ease, transform .25s ease;
-  }
-  #progress-track.show{opacity:1;transform:translateY(-50%) scaleY(1)}
-  #progress-fill{
-    position:absolute;
-    left:0;
-    bottom:0;
-    width:100%;
-    height:0;
-    border-radius:0;
-    background:linear-gradient(180deg, #8af2ff, #6ed0ff 58%, #8f97ff);
-    box-shadow:0 0 18px rgba(124,232,255,.35);
-  }
-
-  #status{
-    position:fixed;
-    inset:0;
-    z-index:50;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    flex-direction:column;
-    gap:16px;
-    padding:24px;
-    text-align:center;
-    background:
-      radial-gradient(56vmax 56vmax at 14% 18%, rgba(124,232,255,.14), transparent 70%),
-      radial-gradient(52vmax 52vmax at 84% 82%, rgba(159,139,255,.13), transparent 70%),
-      rgba(4,8,15,.92);
-    color:var(--mist-dim);
-    font-size:12px;
-    transition:opacity .45s ease;
-  }
-  #status.hide{opacity:0;pointer-events:none}
-  .ring{
-    width:48px;height:48px;border-radius:50%;
-    border:2px solid rgba(124,232,255,.24);
-    border-top-color:var(--cyan);
-    border-bottom-color:var(--violet);
-    box-shadow:0 0 20px rgba(124,232,255,.28);
-    animation:spin 1.05s linear infinite;
-  }
-  #status.ready .ring{display:none}
-  @keyframes spin{to{transform:rotate(360deg)}}
-  #status-text{
-    font-family:'Oxanium',sans-serif;
-    font-size:26px;
-    text-transform:uppercase;
-    letter-spacing:.08em;
-    line-height:1.1;
-    color:var(--mist);
-    text-shadow:0 0 22px rgba(124,232,255,.18);
-  }
-  #status-note{
-    max-width:560px;
-    line-height:1.7;
-    color:var(--mist-dim);
-  }
-  @keyframes driftA{
-    from{transform:translate3d(0,0,0) rotate(0deg)}
-    to{transform:translate3d(-1.5vmax,1.2vmax,0) rotate(7deg)}
-  }
-  @keyframes driftB{
-    from{transform:translate3d(0,0,0)}
-    to{transform:translate3d(0.8vmax,-0.5vmax,0)}
-  }
-
-  @media (max-width:700px){
-    header{padding:16px}
-    .wordmark{
-      max-width:62vw;
-      overflow:hidden;
-      text-overflow:ellipsis;
-      font-size:15px;
-    }
-    .header-actions{gap:8px}
-    button{
-      min-height:32px;
-      padding:0 2px;
-      font-size:11px;
-    }
-    #mode{
-      left:14px;
-      right:14px;
-      bottom:14px;
-      max-width:none;
-      padding:0 0 0 12px;
-    }
-    #mode-title{font-size:18px}
-    #hint{font-size:11px}
-    #piece-card{
-      bottom:72px;
-      max-width:min(88vw,520px);
-      padding:7px 10px;
-    }
-    #progress-track{
-      right:10px;
-      height:138px;
-      width:2px;
-    }
-    #camera-readout{
-      right:14px;
-      bottom:14px;
-      max-width:220px;
-      font-size:9px;
-    }
-    #status-text{font-size:24px}
-    .wordmark i{display:none}
-  }
-</style>
-</head>
-<body>
-
-<div id="scene"></div>
-
-<header>
-  <div class="wordmark"><b>Memory Palace</b> <i>brain interaction demo</i></div>
-  <div class="header-actions">
-    <button id="back-to-scene" type="button">Back to scene</button>
-  </div>
-</header>
-
-<div id="mode">
-  <div id="mode-title">Load the brain</div>
-  <div id="hint">The bundled brain is loading.</div>
-</div>
-
-<div id="piece-card">
-  <div id="piece-count">01 / 10</div>
-  <div id="piece-name">—</div>
-</div>
-
-<div id="progress-track"><div id="progress-fill"></div></div>
-<div id="camera-readout"></div>
-
-<div id="status">
-  <div class="ring"></div>
-  <div id="status-text">loading model…</div>
-  <div id="status-note">Preparing the bundled brain interaction.</div>
-</div>
-
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
-  }
-}
-</script>
-
-<script type="module">
+import { useRef, useLayoutEffect, useMemo, useEffect, useCallback } from 'react';
+import { useGLTF, useAnimations } from '@react-three/drei';
+import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
-/* ============================================================
-   CONFIG
-   ============================================================ */
+export function Brain(props) {
+  const group = useRef();
 
-const DEFAULT_MODEL_URL = './brain_merged_animation.glb';
+  const hasExploded = useRef(false);
+  const meshRotations = useRef([]);
 
-/* Ordered fragments used by the demo scroll path. */
-const TRAVERSAL_PIECE_NAMES = [
-  'Brain_Part_04001_cell009',
-  'Brain_Part_04001_cell042',
-  'Brain_Part_04001_cell116',
-  'Brain_Part_04001_cell113',
-  'Brain_Part_04001_cell059',
-  'Brain_Part_04001_cell033',
-  'Brain_Part_04001_cell089',
-  'Brain_Part_04001_cell017',
-  'Brain_Part_04001_cell148'
-];
+  const pointerDownPos = useRef({ x: 0, y: 0 });
 
-/*
-  The Blender animation is ~9.5s, but for a website interaction that feels
-  sluggish. We remap the full baked animation to this many real-time seconds.
-*/
-const EXPLODE_PLAY_SECONDS = 2.6;
-const REASSEMBLE_SECONDS   = 1.7;
-const SCROLL_SENSITIVITY   = 0.0035;
-const MIN_WHEEL_STEP       = 0.16;
-const SCENE_BG_COLOR       = 0x060912;
-const FREE_WORLD_CAMERA    = true;
-const USE_MANUAL_CAMERA_VIEWS = true;
-const manualOrbit = {theta: 0, phi: 0};
-
-const MANUAL_CAMERA_VIEWS = [
-  {camera: [-7.260, -3.507, -10.751], target: [-3.571, -1.321, -4.245]},
-  {camera: [-0.356, -8.277, -0.212], target: [-2.391, -0.878, 1.157]},
-  {camera: [-8.100, 12.070, 8.547], target: [-3.551, 7.705, 3.964]},
-  {camera: [-7.761, -5.683, -10.629], target: [-4.368, -2.287, -4.488]},
-  {camera: [-18.732, 2.855, 6.609], target: [-11.315, 2.186, 4.307]},
-  {camera: [-5.573, 5.573, -7.012], target: [-3.691, 3.546, 4.172]},
-  {camera: [2.790, -10.362, 7.073], target: [0.415, -4.018, 3.217]},
-  {camera: [-6.706, 1.395, -5.763], target: [-1.524, -0.070, -0.127]},
-  {camera: [-7.880, -18.011, -4.641], target: [-4.593, -11.246, -2.592]},
-  {camera: [7.935, -5.964, 3.151], target: [-3.074, -2.325, -0.228]}
-];
-
-/*
-  Most Blender exports for this project end in the fully exploded pose.
-  Keep this false unless a specific GLB contains explode+reassemble in one clip.
-*/
-const AUTO_DETECT_EXPLODED_FRAME = false;
-
-/*
-  Set false if you want to keep the exact material stored in the GLB.
-  This is true for the demo because the current Blender export material
-  contains the earlier magenta emission.
-*/
-const FORCE_DEMO_MATERIAL = true;
-
-/*
-  Known helper/object names that should never be shown as brain fragments.
-  The current GLB contains a visible helper cube mesh named "Untitled.015".
-*/
-const HIDDEN_MESH_NAME_PATTERNS = [
-  /^cube(?:\.\d+)?$/i,
-  /^untitled\.015$/i
-];
-
-/*
-  Keep this structural shell out of the scroll-demo piece subset.
-*/
-const EXCLUDE_FROM_SCROLL_PATTERNS = [
-  /^brain_part_04$/i
-];
-
-const HIDE_AFTER_EXPLODE_PATTERNS = [
-  /^brain_part_04$/i
-];
-
-
-/* ============================================================
-   THREE SETUP
-   ============================================================ */
-
-const mount = document.getElementById('scene');
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(SCENE_BG_COLOR);
-scene.fog = new THREE.FogExp2(SCENE_BG_COLOR, 0.018);
-
-const camera = new THREE.PerspectiveCamera(
-  42,
-  innerWidth / innerHeight,
-  0.01,
-  2000
-);
-
-const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-  alpha: false
-});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
-renderer.setClearColor(SCENE_BG_COLOR, 1);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
-mount.appendChild(renderer.domElement);
-
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-
-const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(innerWidth, innerHeight),
-  1.15,
-  0.72,
-  0.18
-);
-composer.addPass(bloomPass);
-
-scene.add(new THREE.HemisphereLight(0xb9adff, 0x15101f, 1.45));
-
-const key = new THREE.DirectionalLight(0xffffff, 2.2);
-key.position.set(6, 8, 7);
-scene.add(key);
-
-const rim = new THREE.PointLight(0x8f7bff, 4.2, 80);
-rim.position.set(-8, -3, -5);
-scene.add(rim);
-
-const cyanFill = new THREE.PointLight(0x22d9ff, 2.8, 70);
-cyanFill.position.set(8, 2, 4);
-scene.add(cyanFill);
-
-function createStarfield(count, color, size, seedOffset){
-  const positions = new Float32Array(count * 3);
-  let seed = seedOffset;
-
-  function random(){
-    seed = (seed * 1664525 + 1013904223) % 4294967296;
-    return seed / 4294967296;
-  }
-
-  for(let i = 0; i < count; i++){
-    positions[i * 3] = (random() - 0.5) * 150;
-    positions[i * 3 + 1] = (random() - 0.5) * 100;
-    positions[i * 3 + 2] = (random() - 0.5) * 150;
-  }
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    'position',
-    new THREE.BufferAttribute(positions, 3)
-  );
-
-  const material = new THREE.PointsMaterial({
-    color,
-    size,
-    transparent: true,
-    opacity: 0.78,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    sizeAttenuation: true
+  const borderFade = useRef({
+    active: false,
+    elapsed: 0,
   });
 
-  return new THREE.Points(geometry, material);
-}
+  const BORDER_FADE_DURATION = 2.5;
 
-const starfield = new THREE.Group();
-starfield.add(createStarfield(2600, 0xdff7ff, 0.13, 17));
-starfield.add(createStarfield(560, 0x7ce8ff, 0.21, 41));
-starfield.add(createStarfield(360, 0x9f8bff, 0.19, 73));
-starfield.position.z = -12;
-scene.add(starfield);
+  const cameraMove = useRef({
+    active: false,
+    elapsed: 0,
+    duration: 1.5,
 
+    startPosition: new THREE.Vector3(),
+    targetPosition: new THREE.Vector3(),
 
-/* ============================================================
-   UI
-   ============================================================ */
+    startQuaternion: new THREE.Quaternion(),
+    targetQuaternion: new THREE.Quaternion(),
 
-const statusEl      = document.getElementById('status');
-const statusText    = document.getElementById('status-text');
-const backToSceneBtn = document.getElementById('back-to-scene');
-const modeTitle     = document.getElementById('mode-title');
-const hint          = document.getElementById('hint');
-const pieceCard     = document.getElementById('piece-card');
-const pieceCount    = document.getElementById('piece-count');
-const pieceName     = document.getElementById('piece-name');
-const progressTrack = document.getElementById('progress-track');
-const progressFill  = document.getElementById('progress-fill');
-const cameraReadout = document.getElementById('camera-readout');
+    startZoom: 1,
+    targetZoom: 1,
+  });
 
-backToSceneBtn.addEventListener('click', () => {
-  if(phase === 'browse' && demoTargets.length){
-    manualOrbit.theta = 0;
-    manualOrbit.phi = 0;
-    browseTarget = demoTargets.length;
-  }
-});
+  const cameraViewIndex = useRef(0);
+  const wheelAccumulator = useRef(0);
 
-function showStatus(message, allowChoose = false){
-  statusText.textContent = message;
-  statusEl.classList.remove('hide');
-  statusEl.classList.toggle('ready', allowChoose);
-}
+  // Fragments that should remain highlighted after explosion
+  const activeFragments = useMemo(() => new Set([
+    'Brain_Part_04001_cell009',
+    'Brain_Part_04001_cell042',
+    'Brain_Part_04001_cell116',
+    'Brain_Part_04001_cell113',
+    'Brain_Part_04001_cell059',
+    'Brain_Part_04001_cell033',
+    'Brain_Part_04001_cell089',
+    'Brain_Part_04001_cell017',
+    'Brain_Part_04001_cell148',
+    'Brain_Part_04.001_cell115',
+    'Brain_Part_04.001_cell010',
+    'Brain_Part_04_cell056',
+    'Brain_Part_04_cell037',
+  ]), []);
 
-function hideStatus(){
-  statusEl.classList.add('hide');
-}
+  const cameraViews = useMemo(() => [
+    {
+      name: 'Brain_Part_04001_cell009',
+      camera: [-7.260, -3.507, -10.751],
+      target: [-3.571, -1.321, -4.245],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04001_cell042',
+      camera: [-0.356, -8.277, -0.212],
+      target: [-2.391, -0.878, 1.157],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04001_cell116',
+      camera: [-8.100, 12.070, 8.547],
+      target: [-3.551, 7.705, 3.964],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04001_cell113',
+      camera: [-7.761, -5.683, -10.629],
+      target: [-4.368, -2.287, -4.488],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04001_cell059',
+      camera: [-18.732, 2.855, 6.609],
+      target: [-11.315, 2.186, 4.307],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04001_cell033',
+      camera: [-5.573, 5.573, -7.012],
+      target: [-3.691, 3.546, 4.172],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04001_cell089',
+      camera: [2.790, -10.362, 7.073],
+      target: [0.415, -4.018, 3.217],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04001_cell017',
+      camera: [-6.706, 1.395, -5.763],
+      target: [-1.524, -0.070, -0.127],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04001_cell148',
+      camera: [-7.880, -18.011, -4.641],
+      target: [-4.593, -11.246, -2.592],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04.001_cell115',
+      offset: [0, 0, 5],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04.001_cell010',
+      offset: [0, 0, 5],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04_cell056',
+      offset: [0, 0, 5],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04_cell037',
+      offset: [0, 0, 5],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Overview',
+      camera: [7.935, -5.964, 3.151],
+      target: [-3.074, -2.325, -0.228],
+      zoom: 1,
+      duration: 1.4,
+    },
+  ], []);
 
-function setMode(title, message){
-  modeTitle.textContent = title;
-  hint.textContent = message;
-}
+  const { scene, animations } = useGLTF('/models/brain.glb');
+  const { names, mixer } = useAnimations(animations, group);
+  const { camera, gl } = useThree();
 
-/* ============================================================
-   MODEL / ANIMATION STATE
-   ============================================================ */
+  // --------------------------------------------------
+  // MATERIALS
+  // --------------------------------------------------
 
-const loader = new GLTFLoader();
+  // Active fragment material
+  const active = useMemo(() => new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#22d9ff'),
 
-let root = null;
-let pieces = [];
-let demoPieces = [];
-let demoTargets = [];
-
-let mixer = null;
-let activeActions = [];
-let animationDuration = 0;
-let animationTime = 0;
-let explodedTime = 0;
-
-let phase = 'loading';
-// loading | assembled | exploding | browse | resetting
-
-let phaseProgress = 0;
-
-const modelCenter = new THREE.Vector3();
-let modelRadius = 4;
-
-const cam = {
-  theta: 0.62,
-  phi: 1.20,
-  radius: 8,
-  targetTheta: 0.62,
-  targetPhi: 1.20,
-  targetRadius: 8
-};
-
-const camTarget = new THREE.Vector3();
-const freeCameraTarget = new THREE.Vector3();
-const desiredCamPos = new THREE.Vector3();
-const desiredTarget = new THREE.Vector3();
-
-let browseTarget = 0;
-let browseValue = 0;
-
-function safeAnimationEndTime(){
-  if(!animationDuration) return 0;
-
-  /*
-    Avoid sampling EXACT clip end, which can wrap to frame 0 in some exports.
-  */
-  return Math.max(0, animationDuration - (1 / 120));
-}
-
-
-/* ============================================================
-   MATERIAL / PIECES
-   ============================================================ */
-
-function makeDemoMaterial(){
-  return new THREE.MeshPhysicalMaterial({
-    color: 0x303746,
     roughness: 0.52,
-    metalness: 0.05,
-    transparent: false,
-    opacity: 1,
-    emissive: 0x080b12,
-    emissiveIntensity: 0.08,
+    metalness: 0.2,
+
+    emissive: new THREE.Color('#7a99e2'),
+    emissiveIntensity: 0.4,
+
+    blending: THREE.AdditiveBlending,
+
     clearcoat: 0.12,
     clearcoatRoughness: 0.55,
-    side: THREE.DoubleSide
+
+    side: THREE.DoubleSide,
+  }), []);
+
+  // Passive fragment material
+  const passive = useMemo(() => new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#05437d'),
+
+    roughness: 0.52,
+    metalness: 0.8,
+
+    emissive: new THREE.Color('#080b12'),
+    emissiveIntensity: 0.03,
+
+    clearcoat: 0.12,
+    clearcoatRoughness: 0.55,
+
+    side: THREE.DoubleSide,
+  }), []);
+
+  // --------------------------------------------------
+  // EDGE MATERIALS
+  // --------------------------------------------------
+
+  // Bright edges for active fragments
+  const activeGlowMaterial = useMemo(() => new THREE.LineBasicMaterial({
+    color: '#22d9ff',
+
+    transparent: true,
+    opacity: 1,
+
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  }), []);
+
+  const fadingGlowMaterial = useMemo(() => new THREE.LineBasicMaterial({
+    color: '#22d9ff',
+
+    transparent: true,
+    opacity: 1,
+
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  }), []);
+
+  // Much weaker edges for passive fragments
+  const passiveGlowMaterial = useMemo(() => new THREE.LineBasicMaterial({
+    color: '#295869',
+
+    transparent: true,
+    opacity: 0.18,
+
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  }), []);
+
+  const activeEdgeColor = useMemo(
+    () => new THREE.Color('#22d9ff'),
+    []
+  );
+
+  const passiveEdgeColor = useMemo(
+    () => new THREE.Color('#295869'),
+    []
+  );
+
+  const isInsideActiveFragment = (object) => {
+    let current = object;
+
+    while (current) {
+      if (activeFragments.has(current.name)) {
+        return true;
+      }
+
+      current = current.parent;
+    }
+
+    return false;
+  };
+
+  // --------------------------------------------------
+  // INITIALIZE BRAIN
+  // --------------------------------------------------
+
+  useLayoutEffect(() => {
+    scene.traverse((child) => {
+      if (!child.isMesh) return;
+
+      // Hide unwanted objects
+      if (
+        /^cube(?:\.\d+)?$/i.test(child.name) ||
+        /^untitled\.015$/i.test(child.name)
+      ) {
+        child.visible = false;
+        return;
+      }
+
+      // Initially everything is passive
+      child.material = passive;
+
+      // Check whether glow edges already exist
+      const existingEdges = child.getObjectByName(
+        `${child.name}_GlowEdges`
+      );
+
+      if (!existingEdges) {
+        const edges = new THREE.EdgesGeometry(
+          child.geometry
+        );
+
+        const edgeLines = new THREE.LineSegments(
+          edges,
+          activeGlowMaterial
+        );
+
+        edgeLines.name = `${child.name}_GlowEdges`;
+
+        child.add(edgeLines);
+      }
+    });
+
+    // Cleanup generated edge geometry
+    return () => {
+      scene.traverse((child) => {
+        if (!child.isMesh) return;
+
+        const edgeLines = child.getObjectByName(
+          `${child.name}_GlowEdges`
+        );
+
+        if (edgeLines) {
+          child.remove(edgeLines);
+
+          if (edgeLines.geometry) {
+            edgeLines.geometry.dispose();
+          }
+        }
+      });
+    };
+  }, [
+    scene,
+    passive,
+    activeGlowMaterial,
+  ]);
+
+  // --------------------------------------------------
+  // ACTIVE FRAGMENTS
+  // --------------------------------------------------
+
+  const renderActiveFragments = () => {
+    scene.traverse((child) => {
+      if (!child.isMesh) return;
+
+      if (isInsideActiveFragment(child)) {
+        // Bright mesh
+        child.material = active;
+
+        // Bright edges
+        const edgeLines = child.getObjectByName(
+          `${child.name}_GlowEdges`
+        );
+
+        if (edgeLines) {
+          edgeLines.material = activeGlowMaterial;
+        }
+      }
+    });
+  };
+
+  // --------------------------------------------------
+  // PASSIVE FRAGMENTS
+  // --------------------------------------------------
+
+  const renderPassiveFragments = () => {
+    scene.traverse((child) => {
+      if (!child.isMesh) return;
+
+      if (!isInsideActiveFragment(child)) {
+        // Dark mesh
+        child.material = passive;
+
+        // Weak glow
+        const edgeLines = child.getObjectByName(
+          `${child.name}_GlowEdges`
+        );
+
+        if (edgeLines) {
+          edgeLines.material = fadingGlowMaterial;
+        }
+      }
+    });
+  };
+
+  // --------------------------------------------------
+  // CAMERA MOVE
+  // --------------------------------------------------
+
+  const moveCameraTo = useCallback((
+    camera,
+    position,
+    rotation,
+    zoom = camera.zoom,
+    duration = 1.5
+  ) => {
+    cameraMove.current.active = true;
+    cameraMove.current.elapsed = 0;
+    cameraMove.current.duration = duration;
+
+    cameraMove.current.startPosition.copy(
+      camera.position
+    );
+
+    cameraMove.current.targetPosition.set(
+      position.x,
+      position.y,
+      position.z
+    );
+
+    cameraMove.current.startQuaternion.copy(
+      camera.quaternion
+    );
+
+    const targetEuler = new THREE.Euler(
+      rotation.x,
+      rotation.y,
+      rotation.z,
+      'XYZ'
+    );
+
+    cameraMove.current.targetQuaternion.setFromEuler(
+      targetEuler
+    );
+
+    cameraMove.current.startZoom = camera.zoom;
+    cameraMove.current.targetZoom = zoom;
+  }, []);
+
+  const moveCameraToView = useCallback((camera, index) => {
+    const clampedIndex = THREE.MathUtils.clamp(
+      index,
+      0,
+      cameraViews.length - 1
+    );
+
+    const view = cameraViews[clampedIndex];
+
+    if (!view) return false;
+
+    const cameraPosition = new THREE.Vector3();
+    const targetPosition = new THREE.Vector3();
+
+    if (view.camera && view.target) {
+      cameraPosition.fromArray(view.camera);
+      targetPosition.fromArray(view.target);
+    } else {
+      const object = scene.getObjectByName(view.name);
+
+      if (!object) {
+        return false;
+      }
+
+      object.updateWorldMatrix(true, true);
+
+      const box = new THREE.Box3().setFromObject(object);
+
+      if (box.isEmpty()) {
+        object.getWorldPosition(targetPosition);
+      } else {
+        box.getCenter(targetPosition);
+      }
+
+      cameraPosition
+        .copy(targetPosition)
+        .add(
+          new THREE.Vector3().fromArray(
+            view.offset || [0, 0, 5]
+          )
+        );
+    }
+
+    const rotationMatrix = new THREE.Matrix4().lookAt(
+      cameraPosition,
+      targetPosition,
+      camera.up
+    );
+
+    const targetQuaternion =
+      new THREE.Quaternion().setFromRotationMatrix(
+        rotationMatrix
+      );
+
+    const targetRotation =
+      new THREE.Euler().setFromQuaternion(
+        targetQuaternion,
+        'XYZ'
+      );
+
+    moveCameraTo(
+      camera,
+      {
+        x: cameraPosition.x,
+        y: cameraPosition.y,
+        z: cameraPosition.z,
+      },
+      {
+        x: targetRotation.x,
+        y: targetRotation.y,
+        z: targetRotation.z,
+      },
+      view.zoom ?? camera.zoom,
+      view.duration ?? 1.5
+    );
+
+    cameraViewIndex.current = clampedIndex;
+
+    return true;
+  }, [
+    cameraViews,
+    scene,
+    moveCameraTo,
+  ]);
+
+  useEffect(() => {
+    const domElement = gl.domElement;
+
+    const handleWheel = (event) => {
+      if (!hasExploded.current) {
+        return;
+      }
+
+      event.preventDefault();
+
+      let delta = event.deltaY;
+
+      if (event.deltaMode === 1) {
+        delta *= 16;
+      } else if (event.deltaMode === 2) {
+        delta *= window.innerHeight;
+      }
+
+      wheelAccumulator.current += delta;
+
+      if (Math.abs(wheelAccumulator.current) < 45) {
+        return;
+      }
+
+      const direction = Math.sign(
+        wheelAccumulator.current
+      );
+
+      wheelAccumulator.current = 0;
+
+      const nextIndex = THREE.MathUtils.clamp(
+        cameraViewIndex.current + direction,
+        0,
+        cameraViews.length - 1
+      );
+
+      if (nextIndex === cameraViewIndex.current) {
+        return;
+      }
+
+      moveCameraToView(
+        camera,
+        nextIndex
+      );
+    };
+
+    domElement.addEventListener(
+      'wheel',
+      handleWheel,
+      { passive: false }
+    );
+
+    return () => {
+      domElement.removeEventListener(
+        'wheel',
+        handleWheel
+      );
+    };
+  }, [
+    camera,
+    gl,
+    cameraViews,
+    moveCameraToView,
+  ]);
+
+  // --------------------------------------------------
+  // ROTATION AFTER EXPLOSION
+  // --------------------------------------------------
+
+  useFrame((state, delta) => {
+    if (cameraMove.current.active) {
+      cameraMove.current.elapsed += delta;
+
+      const progress = THREE.MathUtils.clamp(
+        cameraMove.current.elapsed /
+          cameraMove.current.duration,
+        0,
+        1
+      );
+
+      const easedProgress =
+        progress < 0.5
+          ? 4 * progress * progress * progress
+          : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+      state.camera.position.lerpVectors(
+        cameraMove.current.startPosition,
+        cameraMove.current.targetPosition,
+        easedProgress
+      );
+
+      state.camera.quaternion.slerpQuaternions(
+        cameraMove.current.startQuaternion,
+        cameraMove.current.targetQuaternion,
+        easedProgress
+      );
+
+      state.camera.zoom = THREE.MathUtils.lerp(
+        cameraMove.current.startZoom,
+        cameraMove.current.targetZoom,
+        easedProgress
+      );
+
+      state.camera.updateProjectionMatrix();
+
+      if (progress >= 1) {
+        state.camera.position.copy(
+          cameraMove.current.targetPosition
+        );
+
+        state.camera.quaternion.copy(
+          cameraMove.current.targetQuaternion
+        );
+
+        state.camera.zoom =
+          cameraMove.current.targetZoom;
+
+        state.camera.updateProjectionMatrix();
+
+        cameraMove.current.active = false;
+      }
+    }
+
+    if (hasExploded.current) {
+      meshRotations.current.forEach(({ mesh, speed }) => {
+        mesh.rotation.x += speed.x * delta;
+        mesh.rotation.y += speed.y * delta;
+        mesh.rotation.z += speed.z * delta;
+      });
+    }
+
+    if (borderFade.current.active) {
+      borderFade.current.elapsed += delta;
+
+      const progress = THREE.MathUtils.clamp(
+        borderFade.current.elapsed / BORDER_FADE_DURATION,
+        0,
+        1
+      );
+
+      const easedProgress =
+        1 - Math.pow(1 - progress, 3);
+
+      fadingGlowMaterial.color
+        .copy(activeEdgeColor)
+        .lerp(passiveEdgeColor, easedProgress);
+
+      fadingGlowMaterial.opacity = THREE.MathUtils.lerp(
+        1,
+        passiveGlowMaterial.opacity,
+        easedProgress
+      );
+
+      if (progress >= 1) {
+        borderFade.current.active = false;
+
+        scene.traverse((child) => {
+          if (!child.isMesh) return;
+
+          const edgeLines = child.getObjectByName(
+            `${child.name}_GlowEdges`
+          );
+
+          if (edgeLines) {
+            edgeLines.material = isInsideActiveFragment(child)
+              ? activeGlowMaterial
+              : passiveGlowMaterial;
+          }
+        });
+      }
+    }
   });
-}
 
-const sharedDemoMaterial = makeDemoMaterial();
-const softHaloMaterial = new THREE.MeshBasicMaterial({
-  color: 0x19366e,
-  transparent: true,
-  opacity: 0.12,
-  depthWrite: false,
-  side: THREE.BackSide,
-  blending: THREE.AdditiveBlending
-});
-const highlightedDemoMaterial = new THREE.MeshPhysicalMaterial({
-  color: 0x54e4ff,
-  roughness: 0.34,
-  metalness: 0.08,
-  transparent: true,
-  opacity: 0.98,
-  emissive: 0x1c8dff,
-  emissiveIntensity: 1.2,
-  clearcoat: 0.28,
-  clearcoatRoughness: 0.32,
-  side: THREE.DoubleSide
-});
+  // --------------------------------------------------
+  // POINTER DOWN
+  // --------------------------------------------------
 
-function collectPieces(modelRoot){
-  const found = [];
+  const handlePointerDown = (e) => {
+    pointerDownPos.current = {
+      x: e.clientX,
+      y: e.clientY,
+    };
+  };
 
-  modelRoot.traverse(obj => {
-    if(!obj.isMesh || !obj.geometry) return;
+  // --------------------------------------------------
+  // CLICK / EXPLOSION
+  // --------------------------------------------------
 
-    const meshName = obj.name || '';
-    const hideAsHelper = HIDDEN_MESH_NAME_PATTERNS.some(rx => rx.test(meshName));
+  const handleClick = (e) => {
+    e.stopPropagation();
 
-    if(hideAsHelper){
-      obj.visible = false;
-      obj.userData.isHiddenHelper = true;
+    // Don't trigger twice
+    if (hasExploded.current || !animations.length) {
       return;
     }
 
-    found.push(obj);
-
-    /*
-      Future per-face / per-piece shader hook:
-      this is the right place to attach your image atlas shader later.
-    */
-    if(FORCE_DEMO_MATERIAL){
-      obj.material = sharedDemoMaterial;
-    }
-
-    obj.userData.randomRotation = {
-      axis: new THREE.Vector3(
-        Math.random() - 0.5,
-        Math.random() - 0.5,
-        Math.random() - 0.5
-      ).normalize(),
-      speed: 0.0006 + Math.random() * 0.0018,
-      amplitude: 0.0035 + Math.random() * 0.0065,
-      phase: Math.random() * Math.PI * 2,
-      baseQuaternion: new THREE.Quaternion(),
-      offsetQuaternion: new THREE.Quaternion()
-    };
-
-    obj.userData.isBrainPiece = true;
-    addFocusEdges(obj);
-  });
-
-  found.sort((a,b) =>
-    a.name.localeCompare(b.name, undefined, {
-      numeric: true,
-      sensitivity: 'base'
-    })
-  );
-
-  for(const mesh of found){
-    addSoftHalo(mesh);
-  }
-
-  return found;
-}
-
-function addSoftHalo(mesh){
-  if(mesh.userData.softHalo) return;
-
-  const halo = new THREE.Mesh(mesh.geometry, softHaloMaterial.clone());
-  halo.name = '__soft_halo';
-  halo.scale.setScalar(1.035);
-  halo.renderOrder = -1;
-  halo.raycast = () => {};
-  mesh.add(halo);
-  mesh.userData.softHalo = halo;
-}
-
-function chooseDemoPieces(allPieces){
-  const piecesByName = new Map(
-    allPieces.map(mesh => [mesh.name, mesh])
-  );
-
-  return TRAVERSAL_PIECE_NAMES
-    .map(name => piecesByName.get(name))
-    .filter(Boolean);
-}
-
-function addFocusEdges(mesh){
-  if(mesh.userData.focusEdges) return;
-
-  const geometry = new THREE.EdgesGeometry(mesh.geometry, 25);
-  const material = new THREE.LineBasicMaterial({
-    color: 0xc8f7ff,
-    transparent: true,
-    opacity: 0.42,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending
-  });
-
-  const lines = new THREE.LineSegments(geometry, material);
-  lines.name = '__focus_edges';
-  lines.renderOrder = 3;
-
-  /*
-    Prevent the decorative edge lines from becoming click targets.
-  */
-  lines.raycast = () => {};
-
-  mesh.add(lines);
-  mesh.userData.focusEdges = lines;
-}
-
-function removeFocusEdges(){
-  for(const mesh of pieces){
-    const lines = mesh.userData.focusEdges;
-    if(!lines) continue;
-
-    mesh.remove(lines);
-    lines.geometry.dispose();
-    lines.material.dispose();
-    delete mesh.userData.focusEdges;
-  }
-}
-
-function setPostExplodeHiddenState(shouldHide){
-  if(!root) return;
-
-  root.traverse(obj => {
-    if(!obj.isMesh) return;
-
-    const name = obj.name || '';
-    const shouldToggle = HIDE_AFTER_EXPLODE_PATTERNS.some(rx => rx.test(name));
-
-    if(shouldToggle){
-      obj.visible = !shouldHide;
-    }
-  });
-}
-
-
-/* ============================================================
-   ANIMATION
-   ============================================================ */
-
-function setupAnimation(gltf){
-  mixer = null;
-  activeActions = [];
-  animationDuration = 0;
-  animationTime = 0;
-  explodedTime = 0;
-
-  if(!gltf.animations || !gltf.animations.length){
-    return;
-  }
-
-  mixer = new THREE.AnimationMixer(root);
-
-  /*
-    Prefer the clip created for your cleaned GLB.
-    If a different Blender export still contains one Action per fragment,
-    the fallback activates ALL clips together, so the demo still works.
-  */
-  const named = THREE.AnimationClip.findByName(
-    gltf.animations,
-    'Brain_Explosion'
-  );
-
-  const clips = named ? [named] : gltf.animations;
-
-  for(const clip of clips){
-    const action = mixer.clipAction(clip);
-    action.setLoop(THREE.LoopOnce, 1);
-    action.clampWhenFinished = true;
-    action.enabled = true;
-    action.play();
-
-    activeActions.push(action);
-    animationDuration = Math.max(animationDuration, clip.duration);
-  }
-
-  explodedTime = safeAnimationEndTime();
-  setAnimationTime(0);
-}
-
-function detectExplosionPeakTime(){
-  if(!mixer || !animationDuration || !pieces.length){
-    explodedTime = animationDuration;
-    return;
-  }
-
-  const samplePieces = chooseDemoPieces(
-    pieces,
-    Math.min(20, pieces.length)
-  );
-
-  if(samplePieces.length < 2){
-    explodedTime = animationDuration;
-    return;
-  }
-
-  const samples = 72;
-  const centers = samplePieces.map(() => new THREE.Vector3());
-
-  let bestTime = animationDuration * 0.5;
-  let bestSpread = -1;
-
-  for(let i = 0; i <= samples; i++){
-    const t = animationDuration * (i / samples);
-    setAnimationTime(t);
-
-    for(let j = 0; j < samplePieces.length; j++){
-      const mesh = samplePieces[j];
-
-      if(!mesh.geometry.boundingSphere){
-        mesh.geometry.computeBoundingSphere();
-      }
-
-      centers[j]
-        .copy(mesh.geometry.boundingSphere.center);
-      mesh.localToWorld(centers[j]);
-    }
-
-    /*
-      Pairwise center distance captures true fragment separation while ignoring
-      global movement of the whole brain.
-    */
-    let spread = 0;
-    let pairs = 0;
-
-    for(let a = 0; a < centers.length - 1; a++){
-      for(let b = a + 1; b < centers.length; b++){
-        spread += centers[a].distanceTo(centers[b]);
-        pairs++;
-      }
-    }
-
-    spread /= Math.max(1, pairs);
-
-    if(spread > bestSpread){
-      bestSpread = spread;
-      bestTime = t;
-    }
-  }
-
-  explodedTime = THREE.MathUtils.clamp(
-    bestTime,
-    animationDuration * 0.05,
-    safeAnimationEndTime()
-  );
-  setAnimationTime(0);
-}
-
-function setAnimationTime(seconds){
-  if(!mixer || !animationDuration) return;
-
-  animationTime = THREE.MathUtils.clamp(
-    seconds,
-    0,
-    safeAnimationEndTime()
-  );
-
-  /*
-    mixer.setTime evaluates every active Action at the same absolute time.
-    This works both for the merged Brain_Explosion clip and for the older
-    "one action per fragment" export.
-  */
-  mixer.setTime(animationTime);
-  root.updateMatrixWorld(true);
-}
-
-function updatePieceRotations(time){
-  if(phase !== 'exploding' && phase !== 'browse') return;
-
-  for(const mesh of pieces){
-    const motion = mesh.userData.randomRotation;
-    if(!motion) continue;
-
-    const angle = Math.sin(time * motion.speed + motion.phase) * motion.amplitude;
-
-    motion.baseQuaternion.copy(mesh.quaternion);
-    motion.offsetQuaternion.setFromAxisAngle(motion.axis, angle);
-    mesh.quaternion.copy(motion.baseQuaternion).multiply(motion.offsetQuaternion);
-  }
-}
-
-function easeInOutCubic(t){
-  return t < 0.5
-    ? 4 * t * t * t
-    : 1 - Math.pow(-2 * t + 2, 3) / 2;
-}
-
-function easeOutCubic(t){
-  return 1 - Math.pow(1 - t, 3);
-}
-
-
-/* ============================================================
-   MODEL FIT / DEMO TARGETS
-   ============================================================ */
-
-function fitModel(){
-  root.updateMatrixWorld(true);
-
-  const box = new THREE.Box3();
-  const temp = new THREE.Box3();
-
-  if(pieces.length){
-    for(const mesh of pieces){
-      temp.setFromObject(mesh);
-      box.union(temp);
-    }
-  }
-  else{
-    box.setFromObject(root);
-  }
-
-  const size = box.getSize(new THREE.Vector3());
-
-  box.getCenter(modelCenter);
-
-  modelRadius = Math.max(
-    size.x,
-    size.y,
-    size.z
-  ) * 0.55;
-
-  if(!Number.isFinite(modelRadius) || modelRadius <= 0){
-    modelRadius = 4;
-  }
-
-  camTarget.copy(modelCenter);
-  freeCameraTarget.copy(modelCenter);
-  cam.radius = cam.targetRadius = modelRadius * 3.1;
-
-  updateOrbitCamera(1);
-}
-
-function captureDemoTargets(){
-  demoPieces = chooseDemoPieces(pieces);
-  demoTargets = [];
-
-  root.updateMatrixWorld(true);
-
-  const worldScale = new THREE.Vector3();
-
-  for(const mesh of demoPieces){
-    addFocusEdges(mesh);
-
-    if(!mesh.geometry.boundingSphere){
-      mesh.geometry.computeBoundingSphere();
-    }
-
-    const sphere = mesh.geometry.boundingSphere;
-    const center = sphere.center.clone();
-
-    mesh.localToWorld(center);
-    mesh.getWorldScale(worldScale);
-
-    const radius = sphere.radius * Math.max(
-      Math.abs(worldScale.x),
-      Math.abs(worldScale.y),
-      Math.abs(worldScale.z)
+    // --------------------------------------------------
+    // Prevent click when dragging
+    // --------------------------------------------------
+
+    const moveDistance = Math.hypot(
+      e.clientX - pointerDownPos.current.x,
+      e.clientY - pointerDownPos.current.y
     );
 
-    demoTargets.push({
-      mesh,
-      center,
-      radius: Math.max(radius, modelRadius * 0.01)
+    if (moveDistance > 5) {
+      return;
+    }
+
+    // --------------------------------------------------
+    // Hide Brain_Part_04
+    // --------------------------------------------------
+
+    scene.traverse((child) => {
+      if (
+        child.isMesh &&
+        child.name === 'Brain_Part_04'
+      ) {
+        child.visible = false;
+      }
     });
-  }
 
-  browseTarget = 0;
-  browseValue = 0;
-  updatePieceUI();
-}
+    // --------------------------------------------------
+    // Store random rotation speeds
+    // --------------------------------------------------
 
-function updatePieceUI(){
-  if(!demoTargets.length) return;
+    const rotationTargets = [];
 
-  const viewCount = demoTargets.length + 1;
-  const index = THREE.MathUtils.clamp(
-    Math.round(browseValue),
-    0,
-    viewCount - 1
-  );
+    scene.traverse((child) => {
+      if (
+        child.isMesh &&
+        child.visible
+      ) {
+        rotationTargets.push({
+          mesh: child,
 
-  pieceCount.textContent =
-    String(index + 1).padStart(2,'0') +
-    ' / ' +
-    String(viewCount).padStart(2,'0');
-
-  pieceName.textContent = index === demoTargets.length
-    ? 'Overview'
-    : demoTargets[index].mesh.name || `Fragment ${index + 1}`;
-
-  const denominator = Math.max(1, viewCount - 1);
-  const progress = browseValue / denominator;
-
-  progressFill.style.height =
-    (THREE.MathUtils.clamp(progress,0,1) * 100) + '%';
-}
-
-
-/* ============================================================
-   LOAD
-   ============================================================ */
-
-function disposeCurrentModel(){
-  removeFocusEdges();
-
-  if(root){
-    scene.remove(root);
-  }
-
-  if(mixer){
-    mixer.stopAllAction();
-  }
-
-  root = null;
-  pieces = [];
-  demoPieces = [];
-  demoTargets = [];
-  mixer = null;
-  activeActions = [];
-  animationDuration = 0;
-  animationTime = 0;
-
-  pieceCard.classList.remove('show');
-  progressTrack.classList.remove('show');
-}
-
-function loadModel(url, label = 'model'){
-  disposeCurrentModel();
-
-  phase = 'loading';
-  showStatus(`loading ${label}…`);
-
-  loader.load(
-    url,
-    gltf => {
-      root = gltf.scene;
-      scene.add(root);
-
-      pieces = collectPieces(root);
-      setupAnimation(gltf);
-
-      if(AUTO_DETECT_EXPLODED_FRAME){
-        detectExplosionPeakTime();
+          speed: {
+            x: (Math.random() - 0.5) * -0.5,
+            y: (Math.random() - 0.5) * -0.5,
+            z: (Math.random() - 0.5) * -0.5,
+          },
+        });
       }
-      else{
-        explodedTime = safeAnimationEndTime();
-      }
+    });
 
-      fitModel();
+    meshRotations.current = rotationTargets;
 
-      phase = 'assembled';
-      phaseProgress = 0;
+    // --------------------------------------------------
+    // FIND EXPLOSION ANIMATION
+    // --------------------------------------------------
 
-      setMode(
-        'Click the brain',
-        animationDuration
-          ? `Click any fragment to explode the baked animation. Drag to orbit.`
-          : `No animation was found in this GLB. Export the baked Blender animation and load it again.`
+    const clipName = names.includes('Brain_Explosion')
+      ? 'Brain_Explosion'
+      : names[0];
+
+    const clip =
+      THREE.AnimationClip.findByName(
+        animations,
+        clipName
+      ) || animations[0];
+
+    // --------------------------------------------------
+    // PLAY EXPLOSION
+    // --------------------------------------------------
+
+    if (clip) {
+      const action = mixer.clipAction(clip);
+
+      action.reset();
+
+      action.setEffectiveTimeScale(3.65);
+
+      action.setLoop(
+        THREE.LoopOnce,
+        1
       );
 
-      hideStatus();
-    },
-    xhr => {
-      if(xhr.total){
-        const pct = Math.round(xhr.loaded / xhr.total * 100);
-        statusText.textContent = `loading ${label}… ${pct}%`;
-      }
-    },
-    err => {
-      console.error(err);
-      phase = 'loading';
+      action.clampWhenFinished = true;
 
-      showStatus(
-        `Couldn't load ${label}.`
-      );
+      action.play();
+
+      hasExploded.current = true;
     }
-  );
-}
 
-/* ============================================================
-   EXPLODE / RESET
-   ============================================================ */
+    // --------------------------------------------------
+    // APPLY MATERIALS
+    // --------------------------------------------------
 
-function startExplosion(){
-  if(
-    phase !== 'assembled' ||
-    !animationDuration
-  ) return;
+    activeGlowMaterial.color.copy(activeEdgeColor);
+    activeGlowMaterial.opacity = 1;
 
-  setAnimationTime(explodedTime);
-  captureDemoTargets();
-  setAnimationTime(0);
+    fadingGlowMaterial.color.copy(activeEdgeColor);
+    fadingGlowMaterial.opacity = 1;
 
-  phase = 'exploding';
-  phaseProgress = 0;
+    renderActiveFragments();
 
-  setMode(
-    'Exploding',
-    'The full baked Blender animation is being remapped to a quicker interactive transition.'
-  );
-}
+    renderPassiveFragments();
 
-function finishExplosion(){
-  setAnimationTime(explodedTime);
-  setPostExplodeHiddenState(true);
-  captureDemoTargets();
+    borderFade.current.elapsed = 0;
+    borderFade.current.active = true;
 
-  phase = 'browse';
-  phaseProgress = 0;
+    // --------------------------------------------------
+    // MOVE CAMERA FORWARD
+    // --------------------------------------------------
 
-  pieceCard.classList.add('show');
-  progressTrack.classList.add('show');
+    cameraViewIndex.current = 0;
+    wheelAccumulator.current = 0;
 
-  setMode(
-    'Scroll through fragments',
-    `Scroll smoothly through ${demoTargets.length + 1} views · drag to orbit · click one of the highlighted demo pieces to jump to it.`
-  );
-}
-
-function startReset(){
-  if(
-    phase === 'loading' ||
-    phase === 'assembled' ||
-    !animationDuration
-  ) return;
-
-  phase = 'resetting';
-  phaseProgress = 0;
-
-  pieceCard.classList.remove('show');
-  progressTrack.classList.remove('show');
-
-  setMode(
-    'Reassembling',
-    'Returning the baked animation to frame zero.'
-  );
-}
-
-/* ============================================================
-   INPUT: WHEEL / ORBIT / CLICK
-   ============================================================ */
-
-const dom = renderer.domElement;
-const raycaster = new THREE.Raycaster();
-const ndc = new THREE.Vector2();
-
-let dragging = false;
-let dragMoved = false;
-let lastX = 0;
-let lastY = 0;
-
-function updatePointer(e){
-  ndc.x = (e.clientX / innerWidth) * 2 - 1;
-  ndc.y = -(e.clientY / innerHeight) * 2 + 1;
-}
-
-dom.addEventListener('pointerdown', e => {
-  updatePointer(e);
-
-  dragging = true;
-  dragMoved = false;
-
-  lastX = e.clientX;
-  lastY = e.clientY;
-
-  dom.setPointerCapture?.(e.pointerId);
-  dom.classList.add('grabbing');
-});
-
-dom.addEventListener('pointermove', e => {
-  updatePointer(e);
-
-  if(!dragging) return;
-
-  const dx = e.clientX - lastX;
-  const dy = e.clientY - lastY;
-
-  if(Math.abs(dx) + Math.abs(dy) > 3){
-    dragMoved = true;
-  }
-
-  cam.targetTheta -= dx * 0.005;
-  cam.targetPhi = THREE.MathUtils.clamp(
-    cam.targetPhi - dy * 0.005,
-    0.25,
-    Math.PI - 0.25
-  );
-
-  if(phase === 'browse' && USE_MANUAL_CAMERA_VIEWS){
-    manualOrbit.theta -= dx * 0.005;
-    manualOrbit.phi = THREE.MathUtils.clamp(
-      manualOrbit.phi - dy * 0.005,
-      -1.2,
-      1.2
+    moveCameraToView(
+      e.camera,
+      0
     );
-  }
-
-  lastX = e.clientX;
-  lastY = e.clientY;
-});
-
-dom.addEventListener('pointerup', e => {
-  updatePointer(e);
-
-  dragging = false;
-  dom.classList.remove('grabbing');
-
-  if(!dragMoved){
-    handleSceneClick();
-  }
-});
-
-window.addEventListener('wheel', e => {
-  if(phase !== 'browse' || !demoTargets.length) return;
-
-  e.preventDefault();
-
-  /*
-    Normalize wheel units so mouse wheels and trackpads feel consistent.
-  */
-  let delta = e.deltaY;
-
-  if(e.deltaMode === 1){
-    delta *= 16;
-  }
-  else if(e.deltaMode === 2){
-    delta *= innerHeight;
-  }
-
-  let step = delta * SCROLL_SENSITIVITY;
-
-  /*
-    Wheels often report coarse notches; enforce a minimum step there so one
-    scroll can reliably move toward the next fragment.
-  */
-  if(e.deltaMode !== 0 && step !== 0){
-    step = Math.sign(step) * Math.max(Math.abs(step), MIN_WHEEL_STEP);
-  }
-
-  browseTarget += step;
-
-  manualOrbit.theta = 0;
-  manualOrbit.phi = 0;
-
-  browseTarget = THREE.MathUtils.clamp(
-    browseTarget,
-    0,
-    demoTargets.length
-  );
-}, {passive:false});
-
-function handleSceneClick(){
-  if(!root || !pieces.length) return;
-
-  raycaster.setFromCamera(ndc, camera);
-  const hits = raycaster.intersectObjects(pieces, false);
-
-  if(!hits.length) return;
-
-  if(phase === 'assembled'){
-    startExplosion();
-    return;
-  }
-
-  if(phase === 'browse'){
-    const mesh = hits[0].object;
-    const demoIndex = demoPieces.indexOf(mesh);
-
-    if(demoIndex >= 0){
-      browseTarget = demoIndex;
-    }
-  }
-}
-
-
-/* ============================================================
-   CAMERA
-   ============================================================ */
-
-function directionFromOrbit(){
-  const sinPhi = Math.sin(cam.phi);
-
-  return new THREE.Vector3(
-    sinPhi * Math.sin(cam.theta),
-    Math.cos(cam.phi),
-    sinPhi * Math.cos(cam.theta)
-  ).normalize();
-}
-
-function updateOrbitCamera(dt, targetCenter = modelCenter){
-  const k = dt >= 1
-    ? 1
-    : 1 - Math.exp(-dt * 7);
-
-  cam.theta += (cam.targetTheta - cam.theta) * k;
-  cam.phi += (cam.targetPhi - cam.phi) * k;
-  cam.radius += (cam.targetRadius - cam.radius) * k;
-
-  camTarget.lerp(targetCenter, k);
-
-  const dir = directionFromOrbit();
-
-  desiredCamPos
-    .copy(camTarget)
-    .addScaledVector(dir, cam.radius);
-
-  camera.position.lerp(desiredCamPos, k);
-  camera.lookAt(camTarget);
-}
-
-function interpolatedBrowseTarget(){
-  if(!demoTargets.length){
-    return {
-      center: modelCenter,
-      radius: modelRadius
-    };
-  }
-
-  const maxIndex = demoTargets.length;
-
-  const value = THREE.MathUtils.clamp(
-    browseValue,
-    0,
-    maxIndex
-  );
-
-  const i0 = Math.floor(value);
-  const i1 = Math.min(i0 + 1, maxIndex);
-
-  const rawT = value - i0;
-  const t = rawT * rawT * (3 - 2 * rawT);
-
-  const a = i0 === demoTargets.length
-    ? {center: modelCenter, radius: modelRadius}
-    : demoTargets[i0];
-  const b = i1 === demoTargets.length
-    ? {center: modelCenter, radius: modelRadius}
-    : demoTargets[i1];
-
-  return {
-    center: a.center.clone().lerp(b.center, t),
-    radius: THREE.MathUtils.lerp(a.radius, b.radius, t)
   };
-}
 
-function updateDemoTargetCenters(){
-  for(const target of demoTargets){
-    const mesh = target.mesh;
+  // --------------------------------------------------
+  // RENDER
+  // --------------------------------------------------
 
-    if(!mesh.geometry.boundingSphere){
-      mesh.geometry.computeBoundingSphere();
-    }
-
-    target.center.copy(mesh.geometry.boundingSphere.center);
-    mesh.localToWorld(target.center);
-  }
-}
-
-function updateManualCamera(dt){
-  const maxIndex = MANUAL_CAMERA_VIEWS.length - 1;
-  const value = THREE.MathUtils.clamp(browseValue, 0, maxIndex);
-  const i0 = Math.floor(value);
-  const i1 = Math.min(i0 + 1, maxIndex);
-  const rawT = value - i0;
-  const t = rawT * rawT * (3 - 2 * rawT);
-
-  const start = MANUAL_CAMERA_VIEWS[i0];
-  const end = MANUAL_CAMERA_VIEWS[i1];
-  const cameraPosition = new THREE.Vector3(...start.camera)
-    .lerp(new THREE.Vector3(...end.camera), t);
-  const targetPosition = new THREE.Vector3(...start.target)
-    .lerp(new THREE.Vector3(...end.target), t);
-  const cameraK = 1 - Math.exp(-dt * 8.0);
-  const orbit = cameraPosition.clone().sub(targetPosition);
-  const spherical = new THREE.Spherical().setFromVector3(orbit);
-
-  spherical.theta += manualOrbit.theta;
-  spherical.phi = THREE.MathUtils.clamp(
-    spherical.phi + manualOrbit.phi,
-    0.08,
-    Math.PI - 0.08
+  return (
+    <group
+      ref={group}
+      {...props}
+      dispose={null}
+    >
+      <primitive
+        object={scene}
+        onClick={handleClick}
+        onPointerDown={handlePointerDown}
+      />
+    </group>
   );
-
-  cameraPosition
-    .copy(targetPosition)
-    .add(new THREE.Vector3().setFromSpherical(spherical));
-
-  desiredCamPos.copy(cameraPosition);
-  desiredTarget.copy(targetPosition);
-  camTarget.lerp(desiredTarget, cameraK);
-  camera.position.lerp(desiredCamPos, cameraK);
-  camera.lookAt(camTarget);
 }
 
-function updateBrowseCamera(dt){
-  const browseK = 1 - Math.exp(-dt * 9.5);
-  browseValue += (browseTarget - browseValue) * browseK;
+useGLTF.preload('/models/brain.glb');
 
-  cam.theta += (cam.targetTheta - cam.theta) * browseK;
-  cam.phi += (cam.targetPhi - cam.phi) * browseK;
-
-  if(USE_MANUAL_CAMERA_VIEWS){
-    updateManualCamera(dt);
-    updateCameraReadout();
-    updateBrowseHighlight();
-    updatePieceUI();
-    return;
-  }
-
-  if(FREE_WORLD_CAMERA){
-    updateOrbitCamera(dt, freeCameraTarget);
-    updateCameraReadout();
-    updateBrowseHighlight();
-    updatePieceUI();
-    return;
-  }
-
-  updateDemoTargetCenters();
-  const target = interpolatedBrowseTarget();
-
-  desiredTarget.copy(target.center);
-
-  /*
-    Do not zoom all the way down to microscopic fragments.
-    Keep enough context to see the neighbouring exploded pieces.
-  */
-  const distance = Math.max(
-    target.radius * 8.0,
-    modelRadius * 0.30
-  );
-
-  const dir = directionFromOrbit();
-
-  desiredCamPos
-    .copy(desiredTarget)
-    .addScaledVector(dir, distance);
-
-  const cameraK = 1 - Math.exp(-dt * 5.8);
-
-  /*
-    browseValue is already smoothed, so we can lock look-at to the active
-    fragment center and keep it visually centered during scroll travel.
-  */
-  camTarget.copy(desiredTarget);
-  camera.position.lerp(desiredCamPos, cameraK);
-  camera.lookAt(camTarget);
-
-  updateCameraReadout();
-
-  updateBrowseHighlight();
-  updatePieceUI();
-}
-
-function updateCameraReadout(){
-  const viewIndex = Math.min(
-    Math.round(browseValue) + 1,
-    demoTargets.length + 1
-  );
-  const formatVector = vector => [vector.x, vector.y, vector.z]
-    .map(value => value.toFixed(3))
-    .join(', ');
-
-  cameraReadout.textContent =
-    `view ${String(viewIndex).padStart(2, '0')} / ${String(demoTargets.length + 1).padStart(2, '0')}\n` +
-    `camera ${formatVector(camera.position)}\n` +
-    `target ${formatVector(camTarget)}`;
-  cameraReadout.classList.add('show');
-}
-
-function updateBrowseHighlight(){
-  const activeIndex = Math.round(browseValue);
-  const showingOverview = activeIndex >= demoTargets.length;
-
-  for(let i = 0; i < demoTargets.length; i++){
-    const target = demoTargets[i];
-    const d = Math.abs(i - browseValue);
-
-    target.mesh.material = showingOverview || i === activeIndex
-      ? highlightedDemoMaterial
-      : sharedDemoMaterial;
-
-    if(target.mesh.userData.softHalo){
-      target.mesh.userData.softHalo.material.opacity = showingOverview
-        ? 0.06
-        : i === activeIndex
-          ? 0.025
-          : 0.14;
-    }
-
-    /*
-      Gaussian-ish emphasis means the current fragment brightens while the
-      next one starts to appear as scrolling approaches it.
-    */
-    const weight = Math.exp(-(d * d) * 3.4);
-
-    const edges = target.mesh.userData.focusEdges;
-
-    if(edges){
-      edges.material.opacity = showingOverview
-        ? 0.18
-        : 0.06 + weight * 0.88;
-    }
-  }
-}
-
-
-/* ============================================================
-   HOVER
-   ============================================================ */
-
-function updateHover(){
-  if(
-    dragging ||
-    !pieces.length ||
-    (phase !== 'assembled' && phase !== 'browse')
-  ){
-    dom.classList.remove('clickable');
-    return;
-  }
-
-  raycaster.setFromCamera(ndc, camera);
-
-  const hits = raycaster.intersectObjects(pieces, false);
-
-  if(!hits.length){
-    dom.classList.remove('clickable');
-    return;
-  }
-
-  if(phase === 'assembled'){
-    dom.classList.add('clickable');
-    return;
-  }
-
-  if(phase === 'browse'){
-    const hit = hits[0].object;
-    dom.classList.toggle(
-      'clickable',
-      demoPieces.includes(hit)
-    );
-  }
-}
-
-
-/* ============================================================
-   RENDER LOOP
-   ============================================================ */
-
-const clock = new THREE.Clock();
-
-function animate(){
-  requestAnimationFrame(animate);
-
-  const dt = Math.min(clock.getDelta(), 0.05);
-
-  if(phase === 'exploding'){
-    phaseProgress += dt / EXPLODE_PLAY_SECONDS;
-
-    const p = THREE.MathUtils.clamp(
-      phaseProgress,
-      0,
-      1
-    );
-
-    const eased = easeOutCubic(p);
-
-    setAnimationTime(
-      explodedTime * eased
-    );
-
-    updateBrowseCamera(dt);
-
-    if(p >= 1){
-      finishExplosion();
-    }
-  }
-  else if(phase === 'resetting'){
-    phaseProgress += dt / REASSEMBLE_SECONDS;
-
-    const p = THREE.MathUtils.clamp(
-      phaseProgress,
-      0,
-      1
-    );
-
-    const eased = easeOutCubic(p);
-
-    setAnimationTime(
-      explodedTime * (1 - eased)
-    );
-
-    /*
-      While the model comes back together, also pull the camera back toward
-      the original whole-brain orbit.
-    */
-    cam.targetRadius = modelRadius * 3.1;
-
-    const cameraK = 1 - Math.exp(-dt * 4.5);
-    camTarget.lerp(modelCenter, cameraK);
-
-    const dir = directionFromOrbit();
-
-    desiredCamPos
-      .copy(camTarget)
-      .addScaledVector(dir, cam.targetRadius);
-
-    camera.position.lerp(desiredCamPos, cameraK);
-    camera.lookAt(camTarget);
-
-    if(p >= 1){
-      setAnimationTime(0);
-      setPostExplodeHiddenState(false);
-
-      removeFocusEdges();
-
-      demoPieces = [];
-      demoTargets = [];
-
-      browseTarget = 0;
-      browseValue = 0;
-
-      phase = 'assembled';
-
-      fitModel();
-
-      setMode(
-        'Click the brain',
-        'Click any fragment to explode again · drag to orbit.'
-      );
-    }
-  }
-  else if(phase === 'browse'){
-    setAnimationTime(explodedTime);
-    updateBrowseCamera(dt);
-  }
-  else{
-    updateOrbitCamera(dt);
-  }
-
-  updateHover();
-
-  updatePieceRotations(clock.elapsedTime);
-  starfield.rotation.y += dt * 0.004;
-  starfield.rotation.x += dt * 0.0015;
-  composer.render();
-}
-
-animate();
-
-
-/* ============================================================
-   RESIZE / INITIAL LOAD
-   ============================================================ */
-
-window.addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-  composer.setSize(innerWidth, innerHeight);
-});
-
-/*
-  If the GLB sits beside this HTML and the page is served over HTTP
-  (VS Code Live Server, Vite, python -m http.server, etc.), it loads
-  automatically. If not, the file chooser is the fallback.
-*/
-loadModel(DEFAULT_MODEL_URL, 'brain_merged_animation.glb');
-
-</script>
-</body>
-</html>
+export default Brain;

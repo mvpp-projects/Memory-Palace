@@ -1,15 +1,19 @@
-import { useRef, useLayoutEffect, useMemo, useEffect, useCallback } from 'react';
+import { useRef, useLayoutEffect, useMemo, useEffect, useCallback, useState } from 'react';
 import { useGLTF, useAnimations } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import ActiveFragment from './ActiveFragment';
+import PhysicsFragments from './PhysicsFragments';
+import { captureFragments } from './fragmentPhysics.mjs';
 import { fragmentIndex, normalizeFragmentName } from './fragmentPicking.mjs';
 
 export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedIndex = -1, ...props }) {
   const group = useRef();
 
   const hasExploded = useRef(false);
-  const meshRotations = useRef([]);
+  const [physicsFragments, setPhysicsFragments] = useState([]);
+  const explosionAction = useRef(null);
+  const handoffPending = useRef(false);
 
   const pointerPress = useRef(null);
 
@@ -58,6 +62,12 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
   ].map(normalizeFragmentName)), []);
 
   const cameraViews = useMemo(() => [
+    {
+      name: 'Brain_Part_04_cell056',
+      offset: [0, 0, 5],
+      zoom: 1,
+      duration: 1.2,
+    },
     {
       name: 'Brain_Part_04001_cell009',
       camera: [-7.260, -3.507, -10.751],
@@ -134,12 +144,6 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
       duration: 1.2,
     },
     {
-      name: 'Brain_Part_04_cell056',
-      offset: [0, 0, 5],
-      zoom: 1,
-      duration: 1.2,
-    },
-    {
       name: 'Brain_Part_04_cell037',
       offset: [0, 0, 5],
       zoom: 1,
@@ -155,10 +159,26 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
   ], []);
 
   const { scene, animations } = useGLTF('/models/brain.glb');
+  const initialPoses = useMemo(() => {
+    const poses = new Map();
+    scene.traverse(object => poses.set(object, {
+      position: object.position.clone(), quaternion: object.quaternion.clone(),
+      scale: object.scale.clone(), visible: object.visible,
+    }));
+    return poses;
+  }, [scene]);
   const { names, mixer } = useAnimations(animations, group);
   const { camera, gl, controls } = useThree();
 
   // --------------------------------------------------
+  // Physics waits for the actual clip completion, not an estimated timeout.
+  useEffect(() => {
+    const finished = event => {
+      if (event.action === explosionAction.current) handoffPending.current = true;
+    };
+    mixer.addEventListener('finished', finished);
+    return () => mixer.removeEventListener('finished', finished);
+  }, [mixer]);
   // MATERIALS
   // --------------------------------------------------
 
@@ -301,6 +321,12 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
 
     // Cleanup generated edge geometry
     return () => {
+      initialPoses.forEach((pose, object) => {
+        object.position.copy(pose.position);
+        object.quaternion.copy(pose.quaternion);
+        object.scale.copy(pose.scale);
+        object.visible = pose.visible;
+      });
       scene.traverse((child) => {
         if (!child.isMesh) return;
 
@@ -321,6 +347,7 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
     scene,
     passive,
     activeGlowMaterial,
+    initialPoses,
   ]);
 
   // --------------------------------------------------
@@ -430,17 +457,31 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
   }, [requestedView, camera, moveCameraToView]);
 
   // --------------------------------------------------
-  // ROTATION AFTER EXPLOSION
+  // ANIMATION HANDOFF / CAMERA / WIREFRAME FADE
   // --------------------------------------------------
 
   useFrame((state, delta) => {
-    if (hasExploded.current) {
-      meshRotations.current.forEach(({ mesh, speed }) => {
-        mesh.rotation.x += speed.x * delta;
-        mesh.rotation.y += speed.y * delta;
-        mesh.rotation.z += speed.z * delta;
+    if (handoffPending.current) {
+      handoffPending.current = false;
+      // The mixer finished event fires before final bindings are applied. This
+      // callback runs after useAnimations, so the final pose is now available.
+      const poses = [];
+      scene.traverse(object => poses.push({ object, position: object.position.clone(), quaternion: object.quaternion.clone(), scale: object.scale.clone() }));
+      mixer.stopAllAction();
+      // Stopping actions restores their original bindings; retain the final pose.
+      poses.forEach(({ object, position, quaternion, scale }) => {
+        object.position.copy(position);
+        object.quaternion.copy(quaternion);
+        object.scale.copy(scale);
       });
+      // Highlighted fragments retain their baked pose; only passive pieces get bodies.
+      setPhysicsFragments(captureFragments(scene, activeFragments).map(fragment => ({ ...fragment, initial: initialPoses.get(fragment.object) })));
+      // Offset views need the final animated position when the first fragment opens.
+      if (cameraViews[cameraViewIndex.current]?.offset) {
+        moveCameraToView(state.camera, cameraViewIndex.current);
+      }
     }
+
 
     if (cameraMove.current.active) {
     cameraMove.current.elapsed += delta;
@@ -624,31 +665,6 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
     });
 
     // --------------------------------------------------
-    // Store random rotation speeds
-    // --------------------------------------------------
-
-    const rotationTargets = [];
-
-    scene.traverse((child) => {
-      if (
-        child.isMesh &&
-        child.visible
-      ) {
-        rotationTargets.push({
-          mesh: child,
-
-          speed: {
-            x: (Math.random() - 0.5) * -0.5,
-            y: (Math.random() - 0.5) * -0.5,
-            z: (Math.random() - 0.5) * -0.5,
-          },
-        });
-      }
-    });
-
-    meshRotations.current = rotationTargets;
-
-    // --------------------------------------------------
     // FIND EXPLOSION ANIMATION
     // --------------------------------------------------
 
@@ -680,6 +696,7 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
 
       action.clampWhenFinished = true;
 
+      explosionAction.current = action;
       action.play();
 
       hasExploded.current = true;
@@ -796,6 +813,7 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
         onPointerCancel={cancelPointer}
         onLostPointerCapture={cancelPointer}
       />
+      <PhysicsFragments fragments={physicsFragments} />
       <ActiveFragment scene={scene} fragmentName={selectedIndex >= 0 && selectedIndex < cameraViews.length - 1 ? cameraViews[selectedIndex].name : null} />
     </group>
   );

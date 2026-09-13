@@ -86,3 +86,31 @@
   .memory-collection .photo-open img { transition: none; }
 }
 
+
+.fragment-sidebar {
+  position: absolute; z-index: 3; left: 24px; top: 190px;
+  bottom: calc(var(--toolbar-height) + 20px); width: 190px;
+  display: flex; flex-direction: column; padding: 16px 10px;
+  border: 1px solid #96c9e326; border-radius: 18px;
+  background: #0b1524c9; backdrop-filter: blur(18px);
+}
+.fragment-sidebar > .eyebrow { margin: 0 10px 12px; font-size: 10px; }
+.fragment-sidebar__list {
+  overflow-y: auto; overscroll-behavior: contain; min-height: 0;
+  scrollbar-width: thin; scrollbar-color: #375267 transparent;
+}
+.fragment-sidebar button {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 12px 10px; text-align: left; border: 1px solid transparent;
+  border-radius: 10px; background: transparent; color: #9fb4c7;
+  font: inherit; font-size: 12px; cursor: pointer;
+}
+.fragment-sidebar button span { color: #66869d; font-size: 10px; font-variant-numeric: tabular-nums; }
+.fragment-sidebar button:hover { background: #96c9e310; color: #e3f4ff; }
+.fragment-sidebar button[aria-current="true"] { background: #22d9ff12; border-color: #22d9ff40; color: #a5edff; }
+.fragment-sidebar button:focus-visible { outline: 2px solid #82d9ef; outline-offset: -2px; }
+@media (max-width: 700px) {
+  .fragment-sidebar { left: 12px; top: 170px; width: 136px; padding: 12px 6px; bottom: calc(var(--toolbar-height) + 12px); }
+  .fragment-sidebar button { padding: 11px 6px; gap: 7px; font-size: 11px; }
+  .collection-is-open .fragment-sidebar { visibility: hidden; }
+}

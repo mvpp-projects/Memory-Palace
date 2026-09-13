@@ -13,7 +13,9 @@ export const categories = [
   ['work', 'Work & learning', 'What you are building'],
   ['everyday', 'Everyday', 'The beauty in ordinary days'],
   ['quiet', 'Quiet moments', 'A little room to breathe'],
-].map(([id, name, description], index) => ({ id, name, description, index }));
+].map(([id, name, description], sceneIndex) => ({ id, name, description, sceneIndex }))
+  .sort((a, b) => Number(b.id === 'everyday') - Number(a.id === 'everyday'))
+  .map((category, index) => ({ ...category, index }));
 
 const scenes = [
   ['Alpine escape', 'Lake trail', 'Mountain light', 'Travel journal', 'travel,landscape'],
@@ -31,17 +33,17 @@ const scenes = [
   ['Still water', 'First light', 'Time to pause', 'A peaceful evening', 'quiet,landscape'],
 ];
 
-export const photos = categories.flatMap((category, categoryIndex) =>
+export const photos = categories.flatMap((category) =>
   Array.from({ length: 4 }, (_, index) => ({
     id: `${category.id}-${index + 1}`,
-    title: scenes[categoryIndex][index],
+    title: scenes[category.sceneIndex][index],
     categoryIds: [category.id],
     // Seeded placeholder photography; captions and metadata are fictional.
     src: `https://picsum.photos/seed/palace-${category.id}-${index}/900/700`,
-    takenAt: `${2024 + index % 3}-${String(1 + categoryIndex % 12).padStart(2, '0')}-${String(8 + index * 5).padStart(2, '0')}`,
+    takenAt: `${2024 + index % 3}-${String(1 + category.sceneIndex % 12).padStart(2, '0')}-${String(8 + index * 5).padStart(2, '0')}`,
     location: ['Manali', 'Bengaluru', 'Jaipur', 'Goa'][index],
     people: [['You', 'Aarav'], ['Meera'], ['You', 'Isha'], []][index],
-    tags: scenes[categoryIndex][4].split(','),
+    tags: scenes[category.sceneIndex][4].split(','),
     favorite: index === 0,
   }))
 );

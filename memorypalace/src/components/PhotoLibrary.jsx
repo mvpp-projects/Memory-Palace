@@ -1,4 +1,5 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { subscribe, getPhotos, toggleUploadedFavorite } from './fragmentPhotos.mjs';
 import { categories, photos, filterPhotos } from '../data/library';
 
 function PhotoImage({ photo }) {
@@ -24,13 +25,15 @@ function PhotoDetails({ photo, onClose, onFavorite }) {
         <dt>Tags</dt><dd>{photo.tags.join(', ')}</dd>
       </dl>
       <button aria-pressed={photo.favorite} onClick={() => onFavorite(photo.id)}>{photo.favorite ? '\u2605 Remove favorite' : '\u2606 Add to favorites'}</button>
-      <p className="muted">Sample photograph with fictional demo metadata.</p>
+      <p className="muted">{photo.uploaded ? 'Uploaded this session. Date shown is the upload date.' : 'Sample photograph with fictional demo metadata.'}</p>
     </div>
   </dialog>;
 }
 
 export default function PhotoLibrary({ categoryId, onCategoryChange, open, revealId, onOpen, onClose }) {
-  const [items, setItems] = useState(photos);
+  const [sampleItems, setItems] = useState(photos);
+  const uploadedPhotos = useSyncExternalStore(subscribe, getPhotos, getPhotos);
+  const items = [...sampleItems, ...uploadedPhotos];
   const [query, setQuery] = useState('');
   const [year, setYear] = useState('');
   const [location, setLocation] = useState('');
@@ -47,12 +50,12 @@ export default function PhotoLibrary({ categoryId, onCategoryChange, open, revea
   };
   const visible = filterPhotos(items, { categoryId, query, year, location, favoritesOnly, sort });
   const selected = items.find(photo => photo.id === selectedId);
-  const toggleFavorite = id => setItems(current => current.map(photo => photo.id === id ? { ...photo, favorite: !photo.favorite } : photo));
+  const toggleFavorite = id => uploadedPhotos.some(photo => photo.id === id) ? toggleUploadedFavorite(id) : setItems(current => current.map(photo => photo.id === id ? { ...photo, favorite: !photo.favorite } : photo));
   const clearFilters = () => { setQuery(''); setYear(''); setLocation(''); setFavoritesOnly(false); };
 
   return <>
     <section className="photo-library memory-collection" aria-label="Fragment memories" hidden={!open} onKeyDown={e => { if (e.key === 'Escape') onClose(); }}>
-    <button className="collection-close" onClick={onClose} aria-label="Close memories">Close <span aria-hidden="true">×</span></button>
+    <button className="collection-close" onClick={onClose} aria-label="Close memories">Close <span aria-hidden="true">&times;</span></button>
     <header className="library-heading">
       <p className="eyebrow">FRAGMENT / COLLECTION</p>
       <h1>{category?.name ?? 'All memories'}</h1>
@@ -105,5 +108,3 @@ export default function PhotoLibrary({ categoryId, onCategoryChange, open, revea
     {selected && <PhotoDetails photo={selected} onClose={() => setSelectedId(null)} onFavorite={toggleFavorite} />}
   </>;
 }
-
-
