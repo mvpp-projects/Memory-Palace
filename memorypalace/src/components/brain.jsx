@@ -402,12 +402,13 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
   // CAMERA MOVE
   // --------------------------------------------------
 
-  const moveCameraToView = useCallback((cam, viewIndex) => {
+  const moveCameraToView = useCallback((cam, viewIndex, explosionDuration = 0) => {
     const view = cameraViews[viewIndex];
     if (!view) return false;
 
     const position = new THREE.Vector3();
     const target = new THREE.Vector3();
+    let trackedFragment = null;
 
     if (view.camera && view.target) {
       position.fromArray(view.camera);
@@ -423,6 +424,7 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
       });
       if (!fragment) return false;
 
+      trackedFragment = fragment;
       fragment.getWorldPosition(target);
       position.copy(target).add(new THREE.Vector3(...view.offset));
     } else {
@@ -432,7 +434,10 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
     const move = cameraMove.current;
     move.active = true;
     move.elapsed = 0;
-    move.duration = view.duration ?? 1.5;
+    move.duration = Math.max(view.duration ?? 1.5, explosionDuration);
+    move.immediate = explosionDuration > 0;
+    move.trackedFragment = trackedFragment;
+    move.offset = view.offset ? new THREE.Vector3(...view.offset) : null;
     move.startPosition.copy(cam.position);
     move.targetPosition.copy(position);
     move.startQuaternion.copy(cam.quaternion);
@@ -476,14 +481,18 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
       });
       // Highlighted fragments retain their baked pose; only passive pieces get bodies.
       setPhysicsFragments(captureFragments(scene, activeFragments).map(fragment => ({ ...fragment, initial: initialPoses.get(fragment.object) })));
-      // Offset views need the final animated position when the first fragment opens.
-      if (cameraViews[cameraViewIndex.current]?.offset) {
-        moveCameraToView(state.camera, cameraViewIndex.current);
-      }
     }
 
 
     if (cameraMove.current.active) {
+    const move = cameraMove.current;
+    if (move.trackedFragment) {
+      move.trackedFragment.getWorldPosition(move.targetLookAt);
+      move.targetPosition.copy(move.targetLookAt).add(move.offset);
+      move.targetQuaternion.setFromRotationMatrix(
+        new THREE.Matrix4().lookAt(move.targetPosition, move.targetLookAt, state.camera.up)
+      );
+    }
     cameraMove.current.elapsed += delta;
 
     const progress = THREE.MathUtils.clamp(
@@ -494,7 +503,9 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
     );
 
     const easedProgress =
-      progress < 0.5
+      cameraMove.current.immediate
+        ? 1 - Math.pow(1 - progress, 3)
+        : progress < 0.5
         ? 4 * progress * progress * progress
         : 1 - Math.pow(-2 * progress + 2, 3) / 2;
 
@@ -700,7 +711,7 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
       action.play();
 
       hasExploded.current = true;
-      moveCameraToView(camera, 0);
+      moveCameraToView(camera, 0, clip.duration / action.getEffectiveTimeScale());
     }
 
     // --------------------------------------------------

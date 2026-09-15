@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { subscribe, getPhotos, toggleUploadedFavorite } from './fragmentPhotos.mjs';
+import { subscribe, getPhotos, toggleUploadedFavorite, addPhotos } from './fragmentPhotos.mjs';
 import { categories, photos, filterPhotos } from '../data/library';
+import './FragmentPhotoUploader.css';
 
 function PhotoImage({ photo }) {
   const [failed, setFailed] = useState(false);
@@ -31,6 +32,10 @@ function PhotoDetails({ photo, onClose, onFavorite }) {
 }
 
 export default function PhotoLibrary({ categoryId, onCategoryChange, open, revealId, onOpen, onClose }) {
+  const uploadInput = useRef(null);
+  const uploadCategory = useRef(null);
+  const filtersRef = useRef(null);
+  const [uploadError, setUploadError] = useState('');
   const [sampleItems, setItems] = useState(photos);
   const uploadedPhotos = useSyncExternalStore(subscribe, getPhotos, getPhotos);
   const items = [...sampleItems, ...uploadedPhotos];
@@ -52,14 +57,36 @@ export default function PhotoLibrary({ categoryId, onCategoryChange, open, revea
   const selected = items.find(photo => photo.id === selectedId);
   const toggleFavorite = id => uploadedPhotos.some(photo => photo.id === id) ? toggleUploadedFavorite(id) : setItems(current => current.map(photo => photo.id === id ? { ...photo, favorite: !photo.favorite } : photo));
   const clearFilters = () => { setQuery(''); setYear(''); setLocation(''); setFavoritesOnly(false); };
+  const startUpload = () => {
+    setUploadError('');
+    if (!category) {
+      filtersRef.current.open = true;
+      filtersRef.current.querySelector('select').focus();
+      return;
+    }
+    uploadCategory.current = categoryId;
+    uploadInput.current.click();
+  };
 
   return <>
+    <input ref={uploadInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" multiple hidden
+      aria-label="Add photos to selected fragment" onChange={event => {
+        if (event.target.files?.length) {
+          setUploadError(addPhotos(uploadCategory.current, event.target.files));
+          clearFilters();
+          onOpen();
+        }
+        event.target.value = '';
+      }} />
     <section className="photo-library memory-collection" aria-label="Fragment memories" hidden={!open} onKeyDown={e => { if (e.key === 'Escape') onClose(); }}>
     <button className="collection-close" onClick={onClose} aria-label="Close memories">Close <span aria-hidden="true">&times;</span></button>
     <header className="library-heading">
       <p className="eyebrow">FRAGMENT / COLLECTION</p>
       <h1>{category?.name ?? 'All memories'}</h1>
       <p className="muted">{category?.description ?? 'A place for every moment. A fragment for every story.'}</p>
+      <button type="button" className="fragment-photo-uploader__button" onClick={startUpload}>+ Add photos</button>
+      {!category && <p className="fragment-photo-uploader__hint">Choose a fragment in Filters to add photos.</p>}
+      {uploadError && <p className="fragment-photo-uploader__error" role="alert">{uploadError}</p>}
     </header>
     <nav className="collection-navigation" aria-label="Browse fragments">
       <button type="button" onClick={() => navigateFragment(-1)} aria-label="Previous fragment"><span aria-hidden="true">&larr;</span> Previous</button>
@@ -79,8 +106,9 @@ export default function PhotoLibrary({ categoryId, onCategoryChange, open, revea
     </section>
     <footer className="memory-toolbar" aria-label="Memory filters">
       <button className="collection-toggle" aria-expanded={open} onClick={open ? onClose : onOpen}>{open ? 'Hide memories' : 'View memories'}</button>
+      <button type="button" className="fragment-photo-uploader__button" onClick={startUpload}>+ Add photos</button>
       <span className="toolbar-divider" aria-hidden="true" />
-      <details className="toolbar-filters" onKeyDown={e => {
+      <details ref={filtersRef} className="toolbar-filters" onKeyDown={e => {
         if (e.key === 'Escape') {
           e.currentTarget.open = false;
           e.currentTarget.querySelector('summary').focus();

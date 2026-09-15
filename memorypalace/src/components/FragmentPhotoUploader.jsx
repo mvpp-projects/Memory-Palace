@@ -24,7 +24,6 @@ export default function FragmentPhotoUploader({ categoryId, label }) {
             event.target.value = '';
           }} />
       </div>
-      <p className="fragment-photo-uploader__hint">Photos stay in this browser session.</p>
       {error && <p className="fragment-photo-uploader__error" role="alert">{error}</p>}
       <span className="fragment-photo-uploader__hint" role="status">{photos.length} uploaded {photos.length === 1 ? 'photo' : 'photos'}</span>
       {photos.length > 0 && <div className="fragment-photo-uploader__grid">

@@ -4,6 +4,8 @@ import Home from './components/Home';
 import Login from './components/Login';
 import Navbar from './components/Navbar';
 import GlowCursor from './components/GlowCursor';
+import CustomCursor from './components/CustomCursor';
+import CursorLayer from './components/CursorLayer';
 import './App.css';
 
 const Palace = lazy(() => import('./Palace'));
@@ -35,6 +37,7 @@ export default function App() {
     setUser(nextUser);
     navigate('/brain', { replace: true });
   }
+  
   function onLogout() {
     try {
       localStorage.removeItem(sessionKey);
@@ -44,7 +47,10 @@ export default function App() {
     navigate('/');
   }
   return <div className="app-shell">
-    <GlowCursor color="#22d9ff" secondaryColor="#a78bfa" trailWidth={5} trailLength={32} maxDevicePixelRatio={1} />
+    <CursorLayer>
+      <CustomCursor />
+      <GlowCursor color="#22d9ff" secondaryColor="#a78bfa" trailWidth={5} trailLength={32} maxDevicePixelRatio={1} />
+    </CursorLayer>
     <Navbar user={user} onLogout={onLogout} />
     <Suspense fallback={<main className="route-loading" role="status">Opening the palace...</main>}>
       <Routes>
@@ -58,5 +64,6 @@ export default function App() {
         <Palace active={brainActive} />
       </div>}
     </Suspense>
+
   </div>;
 }
