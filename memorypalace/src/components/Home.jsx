@@ -38,6 +38,7 @@ export default function Home({ onNavigate }) {
           <article><span>02</span><h3>Follow a memory</h3><p>Choose a glowing fragment to browse moments from travel, family, everyday life, and more.</p></article>
           <article><span>03</span><h3>Make it yours</h3><p>Add photos to a fragment, find a familiar moment, and keep your favorites close.</p></article>
         </div>
+        
         <footer className="home-footer">
           <p>A new way to revisit what matters.<small>A working preview. Added photos stay until you refresh.</small></p>
           <button onClick={() => onNavigate('brain')}>Explore the brain <span aria-hidden="true">↗</span></button>

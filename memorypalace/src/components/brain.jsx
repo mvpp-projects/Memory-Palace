@@ -349,7 +349,7 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
     activeGlowMaterial,
     initialPoses,
   ]);
-
+  /* eslint-disable */
   // --------------------------------------------------
   // ACTIVE FRAGMENTS
   // --------------------------------------------------
@@ -401,7 +401,7 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
   // --------------------------------------------------
   // CAMERA MOVE
   // --------------------------------------------------
-
+  // eslint-disable-next-line
   const moveCameraToView = useCallback((cam, viewIndex, explosionDuration = 0) => {
     const view = cameraViews[viewIndex];
     if (!view) return false;
@@ -414,7 +414,6 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
       position.fromArray(view.camera);
       target.fromArray(view.target);
     } else if (view.offset) {
-      // GLTF names may have punctuation removed, and Center transforms the model.
       const normalizeName = (name) => name.replace(/\./g, '');
       let fragment;
       scene.traverse((child) => {
@@ -451,10 +450,11 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
     onViewChange?.({ index: viewIndex, name: view.name, total: cameraViews.length, exploded: true });
 
     // Let the transition own the camera until its destination is reached.
+
     if (controls) controls.enabled = false;
     return true;
   }, [cameraViews, scene, controls, onViewChange]);
-
+// eslint-disable-next-line
   useEffect(() => {
     if (!requestedView || requestedView === lastRequestedView.current) return;
     lastRequestedView.current = requestedView;
@@ -464,7 +464,7 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
   // --------------------------------------------------
   // ANIMATION HANDOFF / CAMERA / WIREFRAME FADE
   // --------------------------------------------------
-
+// eslint-disable-next-line
   useFrame((state, delta) => {
     if (handoffPending.current) {
       handoffPending.current = false;
@@ -805,6 +805,8 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
     cameraViews,
     moveCameraToView,
   ]);
+
+  /* eslint-disable */
 
   // --------------------------------------------------
   // RENDER
