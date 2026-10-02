@@ -1,0 +1,12 @@
+:root { --nav-height: 65px; }
+.app-shell { padding-top: var(--nav-height); min-height: 100dvh; }
+.app-shell .navbar { height: var(--nav-height); }
+.app-shell .palace-layout { height: calc(100dvh - var(--nav-height)); }
+.route-loading { min-height: calc(100dvh - var(--nav-height)); display: grid; place-items: center; color: #7ce8ff; }
+.nav-wordmark, .nav-link, .nav-logout { text-decoration: none; }
+@media (max-width: 850px) { .app-shell .palace-layout { height: auto; } }
+@media (max-width: 480px) {
+  :root { --nav-height: 96px; }
+  .app-shell .navbar { flex-wrap: wrap; gap: 10px; }
+  .nav-wordmark { width: 100%; justify-content: center; font-size: 14px; }
+}
