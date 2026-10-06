@@ -1,0 +1,832 @@
+import { useRef, useLayoutEffect, useMemo, useEffect, useCallback } from 'react';
+import { useGLTF, useAnimations } from '@react-three/drei';
+import { useFrame, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+
+export function Brain(props) {
+  const group = useRef();
+
+  const hasExploded = useRef(false);
+  const meshRotations = useRef([]);
+
+  const pointerDownPos = useRef({ x: 0, y: 0 });
+
+  const borderFade = useRef({
+    active: false,
+    elapsed: 0,
+  });
+
+  const BORDER_FADE_DURATION = 2.5;
+
+  const cameraMove = useRef({
+    active: false,
+    elapsed: 0,
+    duration: 1.5,
+
+    startPosition: new THREE.Vector3(),
+    targetPosition: new THREE.Vector3(),
+
+    startQuaternion: new THREE.Quaternion(),
+    targetQuaternion: new THREE.Quaternion(),
+
+    startZoom: 1,
+    targetZoom: 1,
+  });
+
+  const cameraViewIndex = useRef(0);
+  const wheelAccumulator = useRef(0);
+
+  // Fragments that should remain highlighted after explosion
+  const activeFragments = useMemo(() => new Set([
+    'Brain_Part_04001_cell009',
+    'Brain_Part_04001_cell042',
+    'Brain_Part_04001_cell116',
+    'Brain_Part_04001_cell113',
+    'Brain_Part_04001_cell059',
+    'Brain_Part_04001_cell033',
+    'Brain_Part_04001_cell089',
+    'Brain_Part_04001_cell017',
+    'Brain_Part_04001_cell148',
+    'Brain_Part_04.001_cell115',
+    'Brain_Part_04.001_cell010',
+    'Brain_Part_04_cell056',
+    'Brain_Part_04_cell037',
+  ]), []);
+
+  const cameraViews = useMemo(() => [
+    {
+      name: 'Brain_Part_04001_cell009',
+      camera: [-7.260, -3.507, -10.751],
+      target: [-3.571, -1.321, -4.245],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04001_cell042',
+      camera: [-0.356, -8.277, -0.212],
+      target: [-2.391, -0.878, 1.157],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04001_cell116',
+      camera: [-8.100, 12.070, 8.547],
+      target: [-3.551, 7.705, 3.964],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04001_cell113',
+      camera: [-7.761, -5.683, -10.629],
+      target: [-4.368, -2.287, -4.488],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04001_cell059',
+      camera: [-18.732, 2.855, 6.609],
+      target: [-11.315, 2.186, 4.307],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04001_cell033',
+      camera: [-5.573, 5.573, -7.012],
+      target: [-3.691, 3.546, 4.172],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04001_cell089',
+      camera: [2.790, -10.362, 7.073],
+      target: [0.415, -4.018, 3.217],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04001_cell017',
+      camera: [-6.706, 1.395, -5.763],
+      target: [-1.524, -0.070, -0.127],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04001_cell148',
+      camera: [-7.880, -18.011, -4.641],
+      target: [-4.593, -11.246, -2.592],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04.001_cell115',
+      offset: [0, 0, 5],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04.001_cell010',
+      offset: [0, 0, 5],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04_cell056',
+      offset: [0, 0, 5],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Brain_Part_04_cell037',
+      offset: [0, 0, 5],
+      zoom: 1,
+      duration: 1.2,
+    },
+    {
+      name: 'Overview',
+      camera: [7.935, -5.964, 3.151],
+      target: [-3.074, -2.325, -0.228],
+      zoom: 1,
+      duration: 1.4,
+    },
+  ], []);
+
+  const { scene, animations } = useGLTF('/models/brain.glb');
+  const { names, mixer } = useAnimations(animations, group);
+  const { camera, gl } = useThree();
+
+  // --------------------------------------------------
+  // MATERIALS
+  // --------------------------------------------------
+
+  // Active fragment material
+  const active = useMemo(() => new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#22d9ff'),
+
+    roughness: 0.52,
+    metalness: 0.2,
+
+    emissive: new THREE.Color('#7a99e2'),
+    emissiveIntensity: 0.4,
+
+    blending: THREE.AdditiveBlending,
+
+    clearcoat: 0.12,
+    clearcoatRoughness: 0.55,
+
+    side: THREE.DoubleSide,
+  }), []);
+
+  // Passive fragment material
+  const passive = useMemo(() => new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#05437d'),
+
+    roughness: 0.52,
+    metalness: 0.8,
+
+    emissive: new THREE.Color('#080b12'),
+    emissiveIntensity: 0.03,
+
+    clearcoat: 0.12,
+    clearcoatRoughness: 0.55,
+
+    side: THREE.DoubleSide,
+  }), []);
+
+  // --------------------------------------------------
+  // EDGE MATERIALS
+  // --------------------------------------------------
+
+  // Bright edges for active fragments
+  const activeGlowMaterial = useMemo(() => new THREE.LineBasicMaterial({
+    color: '#22d9ff',
+
+    transparent: true,
+    opacity: 1,
+
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  }), []);
+
+  const fadingGlowMaterial = useMemo(() => new THREE.LineBasicMaterial({
+    color: '#22d9ff',
+
+    transparent: true,
+    opacity: 1,
+
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  }), []);
+
+  // Much weaker edges for passive fragments
+  const passiveGlowMaterial = useMemo(() => new THREE.LineBasicMaterial({
+    color: '#295869',
+
+    transparent: true,
+    opacity: 0.18,
+
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  }), []);
+
+  const activeEdgeColor = useMemo(
+    () => new THREE.Color('#22d9ff'),
+    []
+  );
+
+  const passiveEdgeColor = useMemo(
+    () => new THREE.Color('#295869'),
+    []
+  );
+
+  const isInsideActiveFragment = (object) => {
+    let current = object;
+
+    while (current) {
+      if (activeFragments.has(current.name)) {
+        return true;
+      }
+
+      current = current.parent;
+    }
+
+    return false;
+  };
+
+  // --------------------------------------------------
+  // INITIALIZE BRAIN
+  // --------------------------------------------------
+
+  useLayoutEffect(() => {
+    scene.traverse((child) => {
+      if (!child.isMesh) return;
+
+      // Hide unwanted objects
+      if (
+        /^cube(?:\.\d+)?$/i.test(child.name) ||
+        /^untitled\.015$/i.test(child.name)
+      ) {
+        child.visible = false;
+        return;
+      }
+
+      // Initially everything is passive
+      child.material = passive;
+
+      // Check whether glow edges already exist
+      const existingEdges = child.getObjectByName(
+        `${child.name}_GlowEdges`
+      );
+
+      if (!existingEdges) {
+        const edges = new THREE.EdgesGeometry(
+          child.geometry
+        );
+
+        const edgeLines = new THREE.LineSegments(
+          edges,
+          activeGlowMaterial
+        );
+
+        edgeLines.name = `${child.name}_GlowEdges`;
+
+        child.add(edgeLines);
+      }
+    });
+
+    // Cleanup generated edge geometry
+    return () => {
+      scene.traverse((child) => {
+        if (!child.isMesh) return;
+
+        const edgeLines = child.getObjectByName(
+          `${child.name}_GlowEdges`
+        );
+
+        if (edgeLines) {
+          child.remove(edgeLines);
+
+          if (edgeLines.geometry) {
+            edgeLines.geometry.dispose();
+          }
+        }
+      });
+    };
+  }, [
+    scene,
+    passive,
+    activeGlowMaterial,
+  ]);
+
+  // --------------------------------------------------
+  // ACTIVE FRAGMENTS
+  // --------------------------------------------------
+
+  const renderActiveFragments = () => {
+    scene.traverse((child) => {
+      if (!child.isMesh) return;
+
+      if (isInsideActiveFragment(child)) {
+        // Bright mesh
+        child.material = active;
+
+        // Bright edges
+        const edgeLines = child.getObjectByName(
+          `${child.name}_GlowEdges`
+        );
+
+        if (edgeLines) {
+          edgeLines.material = activeGlowMaterial;
+        }
+      }
+    });
+  };
+
+  // --------------------------------------------------
+  // PASSIVE FRAGMENTS
+  // --------------------------------------------------
+
+  const renderPassiveFragments = () => {
+    scene.traverse((child) => {
+      if (!child.isMesh) return;
+
+      if (!isInsideActiveFragment(child)) {
+        // Dark mesh
+        child.material = passive;
+
+        // Weak glow
+        const edgeLines = child.getObjectByName(
+          `${child.name}_GlowEdges`
+        );
+
+        if (edgeLines) {
+          edgeLines.material = fadingGlowMaterial;
+        }
+      }
+    });
+  };
+
+  // --------------------------------------------------
+  // CAMERA MOVE
+  // --------------------------------------------------
+
+  const moveCameraTo = useCallback((
+    camera,
+    position,
+    rotation,
+    zoom = camera.zoom,
+    duration = 1.5
+  ) => {
+    cameraMove.current.active = true;
+    cameraMove.current.elapsed = 0;
+    cameraMove.current.duration = duration;
+
+    cameraMove.current.startPosition.copy(
+      camera.position
+    );
+
+    cameraMove.current.targetPosition.set(
+      position.x,
+      position.y,
+      position.z
+    );
+
+    cameraMove.current.startQuaternion.copy(
+      camera.quaternion
+    );
+
+    const targetEuler = new THREE.Euler(
+      rotation.x,
+      rotation.y,
+      rotation.z,
+      'XYZ'
+    );
+
+    cameraMove.current.targetQuaternion.setFromEuler(
+      targetEuler
+    );
+
+    cameraMove.current.startZoom = camera.zoom;
+    cameraMove.current.targetZoom = zoom;
+  }, []);
+
+  const moveCameraToView = useCallback((camera, index) => {
+    const clampedIndex = THREE.MathUtils.clamp(
+      index,
+      0,
+      cameraViews.length - 1
+    );
+
+    const view = cameraViews[clampedIndex];
+
+    if (!view) return false;
+
+    const cameraPosition = new THREE.Vector3();
+    const targetPosition = new THREE.Vector3();
+
+    if (view.camera && view.target) {
+      cameraPosition.fromArray(view.camera);
+      targetPosition.fromArray(view.target);
+    } else {
+      const object = scene.getObjectByName(view.name);
+
+      if (!object) {
+        return false;
+      }
+
+      object.updateWorldMatrix(true, true);
+
+      const box = new THREE.Box3().setFromObject(object);
+
+      if (box.isEmpty()) {
+        object.getWorldPosition(targetPosition);
+      } else {
+        box.getCenter(targetPosition);
+      }
+
+      cameraPosition
+        .copy(targetPosition)
+        .add(
+          new THREE.Vector3().fromArray(
+            view.offset || [0, 0, 5]
+          )
+        );
+    }
+
+    const rotationMatrix = new THREE.Matrix4().lookAt(
+      cameraPosition,
+      targetPosition,
+      camera.up
+    );
+
+    const targetQuaternion =
+      new THREE.Quaternion().setFromRotationMatrix(
+        rotationMatrix
+      );
+
+    const targetRotation =
+      new THREE.Euler().setFromQuaternion(
+        targetQuaternion,
+        'XYZ'
+      );
+
+    moveCameraTo(
+      camera,
+      {
+        x: cameraPosition.x,
+        y: cameraPosition.y,
+        z: cameraPosition.z,
+      },
+      {
+        x: targetRotation.x,
+        y: targetRotation.y,
+        z: targetRotation.z,
+      },
+      view.zoom ?? camera.zoom,
+      view.duration ?? 1.5
+    );
+
+    cameraViewIndex.current = clampedIndex;
+
+    return true;
+  }, [
+    cameraViews,
+    scene,
+    moveCameraTo,
+  ]);
+
+  useEffect(() => {
+    const domElement = gl.domElement;
+
+    const handleWheel = (event) => {
+      if (!hasExploded.current) {
+        return;
+      }
+
+      event.preventDefault();
+
+      let delta = event.deltaY;
+
+      if (event.deltaMode === 1) {
+        delta *= 16;
+      } else if (event.deltaMode === 2) {
+        delta *= window.innerHeight;
+      }
+
+      wheelAccumulator.current += delta;
+
+      if (Math.abs(wheelAccumulator.current) < 45) {
+        return;
+      }
+
+      const direction = Math.sign(
+        wheelAccumulator.current
+      );
+
+      wheelAccumulator.current = 0;
+
+      const nextIndex = THREE.MathUtils.clamp(
+        cameraViewIndex.current + direction,
+        0,
+        cameraViews.length - 1
+      );
+
+      if (nextIndex === cameraViewIndex.current) {
+        return;
+      }
+
+      moveCameraToView(
+        camera,
+        nextIndex
+      );
+    };
+
+    domElement.addEventListener(
+      'wheel',
+      handleWheel,
+      { passive: false }
+    );
+
+    return () => {
+      domElement.removeEventListener(
+        'wheel',
+        handleWheel
+      );
+    };
+  }, [
+    camera,
+    gl,
+    cameraViews,
+    moveCameraToView,
+  ]);
+
+  // --------------------------------------------------
+  // ROTATION AFTER EXPLOSION
+  // --------------------------------------------------
+
+  useFrame((state, delta) => {
+    if (cameraMove.current.active) {
+      cameraMove.current.elapsed += delta;
+
+      const progress = THREE.MathUtils.clamp(
+        cameraMove.current.elapsed /
+          cameraMove.current.duration,
+        0,
+        1
+      );
+
+      const easedProgress =
+        progress < 0.5
+          ? 4 * progress * progress * progress
+          : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+      state.camera.position.lerpVectors(
+        cameraMove.current.startPosition,
+        cameraMove.current.targetPosition,
+        easedProgress
+      );
+
+      state.camera.quaternion.slerpQuaternions(
+        cameraMove.current.startQuaternion,
+        cameraMove.current.targetQuaternion,
+        easedProgress
+      );
+
+      state.camera.zoom = THREE.MathUtils.lerp(
+        cameraMove.current.startZoom,
+        cameraMove.current.targetZoom,
+        easedProgress
+      );
+
+      state.camera.updateProjectionMatrix();
+
+      if (progress >= 1) {
+        state.camera.position.copy(
+          cameraMove.current.targetPosition
+        );
+
+        state.camera.quaternion.copy(
+          cameraMove.current.targetQuaternion
+        );
+
+        state.camera.zoom =
+          cameraMove.current.targetZoom;
+
+        state.camera.updateProjectionMatrix();
+
+        cameraMove.current.active = false;
+      }
+    }
+
+    if (hasExploded.current) {
+      meshRotations.current.forEach(({ mesh, speed }) => {
+        mesh.rotation.x += speed.x * delta;
+        mesh.rotation.y += speed.y * delta;
+        mesh.rotation.z += speed.z * delta;
+      });
+    }
+
+    if (borderFade.current.active) {
+      borderFade.current.elapsed += delta;
+
+      const progress = THREE.MathUtils.clamp(
+        borderFade.current.elapsed / BORDER_FADE_DURATION,
+        0,
+        1
+      );
+
+      const easedProgress =
+        1 - Math.pow(1 - progress, 3);
+
+      fadingGlowMaterial.color
+        .copy(activeEdgeColor)
+        .lerp(passiveEdgeColor, easedProgress);
+
+      fadingGlowMaterial.opacity = THREE.MathUtils.lerp(
+        1,
+        passiveGlowMaterial.opacity,
+        easedProgress
+      );
+
+      if (progress >= 1) {
+        borderFade.current.active = false;
+
+        scene.traverse((child) => {
+          if (!child.isMesh) return;
+
+          const edgeLines = child.getObjectByName(
+            `${child.name}_GlowEdges`
+          );
+
+          if (edgeLines) {
+            edgeLines.material = isInsideActiveFragment(child)
+              ? activeGlowMaterial
+              : passiveGlowMaterial;
+          }
+        });
+      }
+    }
+  });
+
+  // --------------------------------------------------
+  // POINTER DOWN
+  // --------------------------------------------------
+
+  const handlePointerDown = (e) => {
+    pointerDownPos.current = {
+      x: e.clientX,
+      y: e.clientY,
+    };
+  };
+
+  // --------------------------------------------------
+  // CLICK / EXPLOSION
+  // --------------------------------------------------
+
+  const handleClick = (e) => {
+    e.stopPropagation();
+
+    // Don't trigger twice
+    if (hasExploded.current || !animations.length) {
+      return;
+    }
+
+    // --------------------------------------------------
+    // Prevent click when dragging
+    // --------------------------------------------------
+
+    const moveDistance = Math.hypot(
+      e.clientX - pointerDownPos.current.x,
+      e.clientY - pointerDownPos.current.y
+    );
+
+    if (moveDistance > 5) {
+      return;
+    }
+
+    // --------------------------------------------------
+    // Hide Brain_Part_04
+    // --------------------------------------------------
+
+    scene.traverse((child) => {
+      if (
+        child.isMesh &&
+        child.name === 'Brain_Part_04'
+      ) {
+        child.visible = false;
+      }
+    });
+
+    // --------------------------------------------------
+    // Store random rotation speeds
+    // --------------------------------------------------
+
+    const rotationTargets = [];
+
+    scene.traverse((child) => {
+      if (
+        child.isMesh &&
+        child.visible
+      ) {
+        rotationTargets.push({
+          mesh: child,
+
+          speed: {
+            x: (Math.random() - 0.5) * -0.5,
+            y: (Math.random() - 0.5) * -0.5,
+            z: (Math.random() - 0.5) * -0.5,
+          },
+        });
+      }
+    });
+
+    meshRotations.current = rotationTargets;
+
+    // --------------------------------------------------
+    // FIND EXPLOSION ANIMATION
+    // --------------------------------------------------
+
+    const clipName = names.includes('Brain_Explosion')
+      ? 'Brain_Explosion'
+      : names[0];
+
+    const clip =
+      THREE.AnimationClip.findByName(
+        animations,
+        clipName
+      ) || animations[0];
+
+    // --------------------------------------------------
+    // PLAY EXPLOSION
+    // --------------------------------------------------
+
+    if (clip) {
+      const action = mixer.clipAction(clip);
+
+      action.reset();
+
+      action.setEffectiveTimeScale(3.65);
+
+      action.setLoop(
+        THREE.LoopOnce,
+        1
+      );
+
+      action.clampWhenFinished = true;
+
+      action.play();
+
+      hasExploded.current = true;
+    }
+
+    // --------------------------------------------------
+    // APPLY MATERIALS
+    // --------------------------------------------------
+
+    activeGlowMaterial.color.copy(activeEdgeColor);
+    activeGlowMaterial.opacity = 1;
+
+    fadingGlowMaterial.color.copy(activeEdgeColor);
+    fadingGlowMaterial.opacity = 1;
+
+    renderActiveFragments();
+
+    renderPassiveFragments();
+
+    borderFade.current.elapsed = 0;
+    borderFade.current.active = true;
+
+    // --------------------------------------------------
+    // MOVE CAMERA FORWARD
+    // --------------------------------------------------
+
+    cameraViewIndex.current = 0;
+    wheelAccumulator.current = 0;
+
+    moveCameraToView(
+      e.camera,
+      0
+    );
+  };
+
+  // --------------------------------------------------
+  // RENDER
+  // --------------------------------------------------
+
+  return (
+    <group
+      ref={group}
+      {...props}
+      dispose={null}
+    >
+      <primitive
+        object={scene}
+        onClick={handleClick}
+        onPointerDown={handlePointerDown}
+      />
+    </group>
+  );
+}
+
+useGLTF.preload('/models/brain.glb');
+
+export default Brain;
