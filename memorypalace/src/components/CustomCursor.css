@@ -1,0 +1,82 @@
+:root {
+  /* Change cursor color here */
+  --cursor-color: #ffffff;
+
+  --cursor-dot-size: 5px;
+  --cursor-circle-size: 30px;
+  --cursor-circle-border-width: 1.5px;
+}
+
+/* Hide normal cursor */
+html,
+body,
+button,
+a,
+input,
+textarea,
+select {
+  cursor: none !important;
+}
+
+/* Center dot */
+.custom-cursor-dot {
+  position: fixed;
+
+  top: 0;
+  left: 0;
+
+  width: var(--cursor-dot-size);
+  height: var(--cursor-dot-size);
+
+  background-color: var(--cursor-color);
+
+  border-radius: 50%;
+
+  pointer-events: none;
+
+  z-index: 999999;
+
+  will-change: transform;
+}
+
+/* Outer trailing circle */
+.custom-cursor-circle {
+  position: fixed;
+
+  top: 0;
+  left: 0;
+
+  width: var(--cursor-circle-size);
+  height: var(--cursor-circle-size);
+
+  border:
+    var(--cursor-circle-border-width)
+    solid
+    var(--cursor-color);
+
+  border-radius: 50%;
+
+  pointer-events: none;
+
+  z-index: 999998;
+
+  will-change: transform;
+}
+
+/* Disable custom cursor on touch devices */
+@media (hover: none), (pointer: coarse) {
+  .custom-cursor-dot,
+  .custom-cursor-circle {
+    display: none;
+  }
+
+  html,
+  body,
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    cursor: auto !important;
+  }
+}
