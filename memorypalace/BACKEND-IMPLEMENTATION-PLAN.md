@@ -1,5 +1,7 @@
 # Memory Palace Backend Implementation Plan
 
+Confirmed stack: Spring Boot + MySQL. The service already exists at `../backend/spring/api`; React calls it directly. Express is not part of the current implementation. See `../backend/spring/api/README.md` for startup and milestone status.
+
 ## Current project state
 
 Memory Palace is a React 19 and Vite frontend. The current login is a browser-only demo in `src/App.jsx`, and `src/data/library.js` supplies seeded photo and category data. The interactive brain scene uses 13 predefined fragment categories. There is no persistent API or database in the project yet.
@@ -10,7 +12,7 @@ This plan introduces a Spring Boot backend, an optional Express backend-for-fron
 
 ### Spring Boot: main backend
 
-Spring Boot owns the domain rules and persistent data. It will provide REST endpoints for authentication, users, categories, photos, and uploads; authorize access to user-owned data; and read/write the database. PostgreSQL is a suitable relational database for the user, category, photo, and upload metadata relationships.
+Spring Boot owns the domain rules and persistent data. It will provide REST endpoints for authentication, users, categories, photos, and uploads; authorize access to user-owned data; and read/write the database. MySQL is a suitable relational database for the user, category, photo, and upload metadata relationships.
 
 ### Express: optional backend-for-frontend
 
@@ -54,7 +56,7 @@ Decide whether Express is needed for specific BFF work. If retained, define whic
 
 ### 2. Establish the Spring Boot service
 
-Create a Spring Boot REST application with configuration profiles, environment-based secrets, request validation, centralized error responses, database migrations, and a PostgreSQL connection. Implement domain modules for users/authentication, categories, photos, and uploads.
+Create a Spring Boot REST application with configuration profiles, environment-based secrets, request validation, centralized error responses, database migrations, and a MySQL connection. Implement domain modules for users/authentication, categories, photos, and uploads.
 
 Start with user, category, and photo metadata operations. Every query for private records must be scoped to the authenticated user. Do not trust a browser-supplied owner ID for authorization.
 
@@ -158,7 +160,7 @@ The frontend has 13 fixed fragment categories and camera views. Keep those as sy
 ## Definition of done for the first backend milestone
 
 - A user can sign in and retrieve their own session/profile.
-- Categories and photo metadata are persisted in PostgreSQL and scoped to that user.
+- Categories and photo metadata are persisted in MySQL and scoped to that user.
 - The frontend loads categories and paginated photos through the agreed API.
 - Redux Toolkit/RTK Query owns shared server data; Context owns session state.
 - Unauthenticated access and cross-user reads/updates are rejected.

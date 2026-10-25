@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { subscribe, getPhotos, toggleUploadedFavorite, addPhotos } from './fragmentPhotos.mjs';
+import { subscribe, getPhotos, toggleUploadedFavorite, addPhotos, loadPhotos } from './fragmentPhotos.mjs';
 import { categories, photos, filterPhotos } from '../data/library';
 import './FragmentPhotoUploader.css';
 
-function PhotoImage({ photo }) {
+function PhotoImage({ photo, original = false }) {
   const [failed, setFailed] = useState(false);
   return failed ? <div className="photo-fallback">Photo unavailable</div>
-    : <img src={photo.src} alt={photo.title} loading="lazy" onError={() => setFailed(true)} />;
+    : <img src={original ? (photo.originalSrc || photo.src) : photo.src} alt={photo.title} loading="lazy" onError={() => setFailed(true)} />;
 }
 
 function PhotoDetails({ photo, onClose, onFavorite }) {
@@ -14,7 +14,7 @@ function PhotoDetails({ photo, onClose, onFavorite }) {
   useEffect(() => { dialog.current.showModal(); }, []);
   return <dialog ref={dialog} className="photo-dialog" onClose={onClose} aria-labelledby="photo-detail-title">
     <button className="dialog-close" onClick={() => dialog.current.close()} autoFocus>Close</button>
-    <PhotoImage photo={photo} />
+    <PhotoImage photo={photo} original />
     <div className="photo-details">
       <p className="eyebrow">MEMORY DETAILS</p>
       <h2 id="photo-detail-title">{photo.title}</h2>
@@ -26,7 +26,7 @@ function PhotoDetails({ photo, onClose, onFavorite }) {
         <dt>Tags</dt><dd>{photo.tags.join(', ')}</dd>
       </dl>
       <button aria-pressed={photo.favorite} onClick={() => onFavorite(photo.id)}>{photo.favorite ? '\u2605 Remove favorite' : '\u2606 Add to favorites'}</button>
-      <p className="muted">{photo.uploaded ? 'Uploaded this session. Date shown is the upload date.' : 'Sample photograph with fictional demo metadata.'}</p>
+      <p className="muted">{photo.uploaded ? 'Saved to your library. Date shown is the upload date. Favorites are currently session-only.' : 'Sample photograph with fictional demo metadata.'}</p>
     </div>
   </dialog>;
 }
@@ -36,6 +36,17 @@ export default function PhotoLibrary({ categoryId, onCategoryChange, open, revea
   const uploadCategory = useRef(null);
   const filtersRef = useRef(null);
   const [uploadError, setUploadError] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    loadPhotos(controller.signal).then(() => { setLoadError(''); }).catch(error => {
+      if (error.name !== 'AbortError') setLoadError(error.message);
+    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [reload]);
   const [sampleItems, setItems] = useState(photos);
   const uploadedPhotos = useSyncExternalStore(subscribe, getPhotos, getPhotos);
   const items = [...sampleItems, ...uploadedPhotos];
@@ -69,14 +80,15 @@ export default function PhotoLibrary({ categoryId, onCategoryChange, open, revea
   };
 
   return <>
-    <input ref={uploadInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" multiple hidden
-      aria-label="Add photos to selected fragment" onChange={event => {
-        if (event.target.files?.length) {
-          setUploadError(addPhotos(uploadCategory.current, event.target.files));
-          clearFilters();
-          onOpen();
-        }
+    <input ref={uploadInput} type="file" accept="image/jpeg,image/png" multiple hidden
+      aria-label="Add photos to selected fragment" onChange={async event => {
+        const files = Array.from(event.target.files || []);
         event.target.value = '';
+        if (!files.length || uploading) return;
+        setUploading(true);
+        onOpen();
+        try { setUploadError(await addPhotos(uploadCategory.current, files)); clearFilters(); }
+        finally { setUploading(false); }
       }} />
     <section className="photo-library memory-collection" aria-label="Fragment memories" hidden={!open} onKeyDown={e => { if (e.key === 'Escape') onClose(); }}>
     <button className="collection-close" onClick={onClose} aria-label="Close memories">Close <span aria-hidden="true">&times;</span></button>
@@ -84,8 +96,10 @@ export default function PhotoLibrary({ categoryId, onCategoryChange, open, revea
       <p className="eyebrow">FRAGMENT / COLLECTION</p>
       <h1>{category?.name ?? 'All memories'}</h1>
       <p className="muted">{category?.description ?? 'A place for every moment. A fragment for every story.'}</p>
-      <button type="button" className="fragment-photo-uploader__button" onClick={startUpload}>+ Add photos</button>
+      <button type="button" className="fragment-photo-uploader__button" disabled={uploading} onClick={startUpload}>{uploading ? 'Uploading...' : '+ Add photos'}</button>
       {!category && <p className="fragment-photo-uploader__hint">Choose a fragment in Filters to add photos.</p>}
+      {loading && <p role="status">Loading your images...</p>}
+      {loadError && <p role="alert">{loadError} <button onClick={() => { setLoading(true); setReload(value => value + 1); }}>Retry</button></p>}
       {uploadError && <p className="fragment-photo-uploader__error" role="alert">{uploadError}</p>}
     </header>
     <nav className="collection-navigation" aria-label="Browse fragments">
@@ -106,7 +120,7 @@ export default function PhotoLibrary({ categoryId, onCategoryChange, open, revea
     </section>
     <footer className="memory-toolbar" aria-label="Memory filters">
       <button className="collection-toggle" aria-expanded={open} onClick={open ? onClose : onOpen}>{open ? 'Hide memories' : 'View memories'}</button>
-      <button type="button" className="fragment-photo-uploader__button" onClick={startUpload}>+ Add photos</button>
+      <button type="button" className="fragment-photo-uploader__button" disabled={uploading} onClick={startUpload}>{uploading ? 'Uploading...' : '+ Add photos'}</button>
       <span className="toolbar-divider" aria-hidden="true" />
       <details ref={filtersRef} className="toolbar-filters" onKeyDown={e => {
         if (e.key === 'Escape') {

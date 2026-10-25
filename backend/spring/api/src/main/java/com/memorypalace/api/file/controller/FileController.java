@@ -46,10 +46,6 @@ public class FileController {
     public List<VersionResponse> versions(Authentication auth, @PathVariable Long id) {
         return service.versions(auth.getName(), id).stream().map(VersionResponse::from).toList();
     }
-    @PostMapping("/{id}/versions") @ResponseStatus(HttpStatus.CREATED)
-    public VersionResponse addVersion(Authentication auth, @PathVariable Long id, @Valid @RequestBody CreateVersionRequest body) {
-        return VersionResponse.from(service.addVersion(auth.getName(), id, body.storageKey(), body.originalFilename(), body.mediaType(), body.sizeBytes()));
-    }
     @PutMapping("/{id}/tags/{tagId}")
     public FileResponse addTag(Authentication auth, @PathVariable Long id, @PathVariable Long tagId) {
         return FileResponse.from(service.addTag(auth.getName(), id, tagId));

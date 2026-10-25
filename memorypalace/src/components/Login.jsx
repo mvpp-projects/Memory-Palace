@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import "./Login.css";
 import StarryBackground from "./StarryBackground";
 
@@ -45,13 +45,11 @@ function LockIcon() {
 export default function Login({ onLogin }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [remember, setRemember] = useState(false);
+  const [register, setRegister] = useState(false);
+  const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const submitTimer = useRef(null);
-  useEffect(() => () => window.clearTimeout(submitTimer.current), []);
-
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     if (submitting) return;
     setError("");
@@ -63,11 +61,13 @@ export default function Login({ onLogin }) {
 
     setSubmitting(true);
 
-    // Placeholder auth — replace with your real API call.
-    submitTimer.current = window.setTimeout(() => {
+    try {
+      await onLogin({ email: email.trim(), password, register, displayName: displayName.trim() });
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
       setSubmitting(false);
-      onLogin?.({ email: email.trim(), remember });
-    }, 700);
+    }
   }
 
   return (
@@ -83,6 +83,13 @@ export default function Login({ onLogin }) {
         </p>
 
         {error && <p className="login-error" role="alert">{error}</p>}
+
+        {register && <div className="login-field">
+          <input aria-label="Display name" name="displayName" placeholder="Your name"
+            autoComplete="name" required maxLength={120} value={displayName}
+            onChange={e => setDisplayName(e.target.value)} />
+          <UserIcon />
+        </div>}
 
         <div className="login-field">
           <input
@@ -105,28 +112,23 @@ export default function Login({ onLogin }) {
             required
             name="password"
             placeholder="Password"
-            autoComplete="current-password"
+            autoComplete={register ? "new-password" : "current-password"}
+            minLength={register ? 10 : undefined}
+            maxLength={72}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
           <LockIcon />
         </div>
 
-        <div className="login-row">
-          <label className="login-remember">
-            <input
-              type="checkbox"
-              checked={remember}
-              onChange={(e) => setRemember(e.target.checked)}
-            />
-            Remember me
-          </label>
-        </div>
-
         <button className="login-submit" type="submit" disabled={submitting}>
-          {submitting ? "Connecting…" : "Enter the palace"}
+          {submitting ? "Connecting…" : (register ? "Create account" : "Enter the palace")}
         </button>
 
+        <button className="login-submit" type="button" disabled={submitting}
+          onClick={() => { setRegister(!register); setError(""); }}>
+          {register ? "Already have an account? Sign in" : "New here? Create an account"}
+        </button>
       </form>
     </main>
   );

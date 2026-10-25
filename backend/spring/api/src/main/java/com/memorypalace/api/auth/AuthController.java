@@ -48,7 +48,7 @@ public class AuthController {
         if (users.existsByEmailIgnoreCase(body.email().trim())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already registered");
         }
-        UserAccount saved = users.save(new UserAccount(body.email().trim().toLowerCase(),
+        UserAccount saved = users.saveAndFlush(new UserAccount(body.email().trim().toLowerCase(java.util.Locale.ROOT),
             passwordEncoder.encode(body.password()), body.displayName().trim()));
         return UserResponse.from(saved);
     }
@@ -57,7 +57,7 @@ public class AuthController {
     public UserResponse login(@Valid @RequestBody LoginRequest body, HttpServletRequest request,
             HttpServletResponse response) {
         Authentication authentication = authenticationManager.authenticate(
-            UsernamePasswordAuthenticationToken.unauthenticated(body.email(), body.password()));
+            UsernamePasswordAuthenticationToken.unauthenticated(body.email().trim(), body.password()));
         sessionStrategy.onAuthentication(authentication, request, response);
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);

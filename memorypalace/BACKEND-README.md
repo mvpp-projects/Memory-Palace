@@ -1,3 +1,7 @@
+# Backend documentation status
+
+The selected backend is **Spring Boot + MySQL**, implemented in `../backend/spring/api`. See [backend setup](../backend/spring/api/README.md) and [implementation plan](BACKEND-IMPLEMENTATION-PLAN.md). The Node/Prisma/PostgreSQL proposal below is retained as historical design context and is not the selected stack.
+
 # Memory Palace Backend
 
 ## Status

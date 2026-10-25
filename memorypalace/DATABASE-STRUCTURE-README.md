@@ -154,3 +154,7 @@ spring:
 ```
 
 For a shared or production database, create schema changes through versioned migrations rather than relying on Hibernate to alter tables automatically. Keep migration scripts in source control and use Hibernate schema validation once the schema is established.
+
+## Image upload extension
+
+After creating the base tables, apply [`002_image_uploads.sql`](../backend/spring/api/schema/002_image_uploads.sql) once. It adds owner-scoped pending/ready upload records, category mapping, expiry, and a link to the resulting file. Originals and thumbnails live under `STORAGE_ROOT`; their bytes are not stored in MySQL.

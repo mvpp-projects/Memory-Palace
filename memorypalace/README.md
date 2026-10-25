@@ -1,5 +1,7 @@
 ﻿# Memory Palace
 
+> Integration update: real account sessions and local JPEG/PNG uploads with server-generated thumbnails are now connected. Run Spring Boot and MySQL using the [backend setup](../backend/spring/api/README.md); the frontend-only behavior described below is historical. Uploaded images persist; favorites remain session-only.
+
 Explore your memories through an interactive 3D brain.
 
 ## Problem statement
