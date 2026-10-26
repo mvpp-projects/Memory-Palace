@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { subscribe, getPhotos, toggleUploadedFavorite, addPhotos, loadPhotos } from './fragmentPhotos.mjs';
 import { categories, photos, filterPhotos } from '../data/library';
 import './FragmentPhotoUploader.css';
+import PhotoUploadModal from './PhotoUploadModal';
 
 function PhotoImage({ photo, original = false }) {
   const [failed, setFailed] = useState(false);
@@ -32,9 +33,9 @@ function PhotoDetails({ photo, onClose, onFavorite }) {
 }
 
 export default function PhotoLibrary({ categoryId, onCategoryChange, open, revealId, onOpen, onClose }) {
-  const uploadInput = useRef(null);
-  const uploadCategory = useRef(null);
   const filtersRef = useRef(null);
+  const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [uploadCategoryId, setUploadCategoryId] = useState('');
   const [uploadError, setUploadError] = useState('');
   const [uploading, setUploading] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -70,26 +71,11 @@ export default function PhotoLibrary({ categoryId, onCategoryChange, open, revea
   const clearFilters = () => { setQuery(''); setYear(''); setLocation(''); setFavoritesOnly(false); };
   const startUpload = () => {
     setUploadError('');
-    if (!category) {
-      filtersRef.current.open = true;
-      filtersRef.current.querySelector('select').focus();
-      return;
-    }
-    uploadCategory.current = categoryId;
-    uploadInput.current.click();
+    setUploadCategoryId(categoryId === 'all' ? '' : categoryId);
+    setUploadModalOpen(true);
   };
 
   return <>
-    <input ref={uploadInput} type="file" accept="image/jpeg,image/png" multiple hidden
-      aria-label="Add photos to selected fragment" onChange={async event => {
-        const files = Array.from(event.target.files || []);
-        event.target.value = '';
-        if (!files.length || uploading) return;
-        setUploading(true);
-        onOpen();
-        try { setUploadError(await addPhotos(uploadCategory.current, files)); clearFilters(); }
-        finally { setUploading(false); }
-      }} />
     <section className="photo-library memory-collection" aria-label="Fragment memories" hidden={!open} onKeyDown={e => { if (e.key === 'Escape') onClose(); }}>
     <button className="collection-close" onClick={onClose} aria-label="Close memories">Close <span aria-hidden="true">&times;</span></button>
     <header className="library-heading">
@@ -148,5 +134,16 @@ export default function PhotoLibrary({ categoryId, onCategoryChange, open, revea
       </details>
     </footer>
     {selected && <PhotoDetails photo={selected} onClose={() => setSelectedId(null)} onFavorite={toggleFavorite} />}
+    {uploadModalOpen && <PhotoUploadModal categoryLabel={categories.find(item => item.id === uploadCategoryId)?.name || 'a fragment'} categoryId={uploadCategoryId} categories={categories} onCategoryChange={setUploadCategoryId} uploading={uploading} error={uploadError} onClose={() => { if (!uploading) setUploadModalOpen(false); }} onUpload={async files => {
+      if (!uploadCategoryId) { setUploadError('Choose a fragment for these photos.'); return; }
+      setUploading(true);
+      onOpen();
+      try {
+        const error = await addPhotos(uploadCategoryId, files);
+        setUploadError(error);
+        clearFilters();
+        if (!error) setUploadModalOpen(false);
+      } finally { setUploading(false); }
+    }} />}
   </>;
 }
