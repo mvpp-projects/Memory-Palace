@@ -1,0 +1,75 @@
+%% Component view: expands the Java backend from 02-system.mmd.
+%% CLI entry points use the same services in alternate non-web mode.
+%% Solid arrows show calls or data access; dotted arrows show error handling.
+%%{init: {"theme":"base","themeVariables":{"background":"#ffffff","primaryColor":"#fff1f2","primaryTextColor":"#7f1d1d","primaryBorderColor":"#dc2626","secondaryColor":"#ffffff","tertiaryColor":"#fee2e2","lineColor":"#dc2626","textColor":"#7f1d1d"}}}%%
+flowchart TB
+    web["React frontend<br/>Neighbor application"]
+    operator["Local CLI user"]
+
+    subgraph java["Java backend - components shared by web and CLI modes"]
+        subgraph http["Web entry points"]
+            security["SecurityConfiguration / Spring Security<br/>Session authentication, BCrypt and CSRF"]
+            auth["AuthController<br/>Register, login, logout and CSRF token"]
+            users["UserController<br/>Current account profile"]
+            uploads["ImageUploadController<br/>Upload, list, serve, delete and retry analysis"]
+            health["HealthController<br/>Health endpoint"]
+            errors["ApiExceptionHandler<br/>Maps handled exceptions to HTTP problem responses"]
+        end
+
+        subgraph cli["CLI entry points - alternate non-web mode"]
+            commands["ImagePipelineCli / CliMenu<br/>Interactive commands and exports"]
+            login["CliLogin<br/>Verify account password with BCrypt"]
+            batch["BatchImageUploader<br/>Three concurrent upload workers"]
+        end
+
+        service["ImageUploadService<br/>Ownership and upload validation<br/>Save, list, soft-delete and queue analysis"]
+        worker["ImageAnalysisWorker<br/>Optional single-thread scheduled worker"]
+        jobs["ImageAnalysisJobs<br/>Claim jobs, manage leases and retries<br/>Persist results and automatic category"]
+        processor["ImageAnalysisProcessor<br/>Coordinate inference and record outcome"]
+        client["PythonImageAnalyzer<br/>Read original, call Python, validate response<br/>Select free-form category suggestion"]
+        storage["ImageStorage / LocalImageStorage<br/>Validate image content<br/>Store originals and create thumbnails"]
+        userRepo["UserAccountRepository<br/>JPA account access"]
+        uploadRepo["ImageUploadRepository<br/>JPA upload access and job locking"]
+    end
+
+    database[("MySQL<br/>users and image_uploads")]
+    images[("Private local disk<br/>Originals and thumbnails")]
+    python["Python FastAPI service<br/>Neighbor application<br/>Metadata, person detection and Qwen inference"]
+
+    web -->|"HTTP /api with session cookie<br/>CSRF header on mutations"| security
+    security -->|"Routes allowed requests"| auth
+    security --> users
+    security --> uploads
+    security --> health
+    security -->|"Loads credentials"| userRepo
+    auth -->|"Creates or reads account"| userRepo
+    users -->|"Reads account"| userRepo
+    auth -.->|"Handled exceptions"| errors
+    uploads -.->|"Handled exceptions"| errors
+    users -.->|"Handled exceptions"| errors
+    uploads --> service
+    uploads -->|"Reads authorized image content"| storage
+
+    operator --> commands
+    commands --> login
+    login --> userRepo
+    commands -->|"Profile lookup"| userRepo
+    commands --> batch
+    commands --> service
+    batch -->|"Concurrent service calls"| service
+    commands -->|"Claims requested job"| jobs
+    commands -->|"Runs analysis explicitly"| processor
+
+    service --> userRepo
+    service -->|"Upload state and queued analysis"| uploadRepo
+    service --> storage
+    worker -->|"Claims eligible job"| jobs
+    worker -->|"Processes claimed job"| processor
+    processor --> client
+    processor -->|"Saves outcome or schedules retry"| jobs
+    jobs -->|"Locks and updates job rows"| uploadRepo
+    client -->|"Reads original bytes"| storage
+    client -->|"POST /v1/analyze<br/>Waits for JSON response; no callback"| python
+    userRepo --> database
+    uploadRepo --> database
+    storage --> images

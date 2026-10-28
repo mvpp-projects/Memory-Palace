@@ -1,0 +1,56 @@
+%%{init: {"theme":"base","themeVariables":{"background":"#ffffff","primaryColor":"#fff1f2","primaryTextColor":"#7f1d1d","primaryBorderColor":"#dc2626","secondaryColor":"#ffffff","tertiaryColor":"#fee2e2","lineColor":"#dc2626","textColor":"#7f1d1d"}}}%%
+flowchart TB
+    User["User"]
+    subgraph Browser["React frontend"]
+        UI["Home / Login / 3D Palace / Photo Library"]
+        Auth["AuthContext"]
+        Client["API client"]
+        UI --> Auth
+        UI --> Client
+        Auth --> Client
+    end
+    subgraph Java["Spring Boot backend"]
+        Security["Spring Security<br/>Session authentication + CSRF"]
+        Controllers["Auth / User / Image Upload controllers"]
+        Services["ImageUploadService"]
+        Repositories["JPA repositories"]
+        Storage["LocalImageStorage"]
+        Worker["Optional scheduled analysis worker"]
+        Jobs["ImageAnalysisJobs<br/>Claim, lease, retry, persist"]
+        Processor["ImageAnalysisProcessor"]
+        PythonClient["PythonImageAnalyzer"]
+        CLI["Java CLI<br/>Account login and image commands"]
+        Security --> Controllers
+        Controllers --> Repositories
+        Controllers --> Services
+        Services --> Repositories
+        Services --> Storage
+        CLI --> Services
+        CLI --> Jobs
+        CLI --> Processor
+        Worker --> Jobs
+        Worker --> Processor
+        Processor --> Jobs
+        Processor --> PythonClient
+        Jobs --> Repositories
+        PythonClient --> Storage
+    end
+    DB[("MySQL<br/>Users, uploads, analysis state")]
+    Disk[("Private local disk<br/>Originals and thumbnails")]
+    subgraph Python["Python image-analysis service"]
+        API["HTTP API"]
+        Pipeline["Pipeline"]
+        Metadata["Metadata extraction"]
+        Vision["Scene analysis and category suggestions"]
+        People["Optional person detection and descriptions"]
+        API --> Pipeline
+        Pipeline --> Metadata
+        Pipeline --> Vision
+        Pipeline --> People
+    end
+    User --> UI
+    User --> CLI
+    Client -->|"HTTP /api<br/>Cookie + CSRF header for mutations"| Security
+    Repositories --> DB
+    Storage --> Disk
+    PythonClient -->|"HTTP image request / JSON response"| API

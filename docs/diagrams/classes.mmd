@@ -1,0 +1,359 @@
+%% Java backend; fields and methods abbreviated. React and Python classes excluded.
+%%{init: {"theme":"base","themeVariables":{"background":"#ffffff","primaryColor":"#fff1f2","primaryTextColor":"#7f1d1d","primaryBorderColor":"#dc2626","secondaryColor":"#ffffff","tertiaryColor":"#fee2e2","lineColor":"#dc2626","textColor":"#7f1d1d","mainBkg":"#fff1f2","nodeBorder":"#dc2626","classText":"#7f1d1d"}}}%%
+classDiagram
+direction TB
+
+namespace Application {
+    class ApiApplication {
+        +main(args)
+    }
+    class SecurityConfiguration {
+        userDetailsService()
+        passwordEncoder()
+        authenticationProvider()
+        authenticationManager()
+        securityContextRepository()
+        sessionAuthenticationStrategy()
+        apiSecurity()
+    }
+    class HealthController {
+        +health() HealthResponse
+    }
+    class HealthResponse {
+        <<record>>
+        String status
+    }
+    class ApiExceptionHandler {
+        authentication()
+        validation()
+        uploadTooLarge()
+        storageFailure()
+        conflict()
+    }
+}
+namespace Authentication {
+    class AuthController {
+        +register(body) UserResponse
+        +login(body, request, response) UserResponse
+        +logout(authentication, request, response)
+        +csrf(token) CsrfResponse
+    }
+    class AuthDtos
+    class RegisterRequest {
+        <<record>>
+        String email
+        String password
+        String displayName
+    }
+    class LoginRequest {
+        <<record>>
+        String email
+        String password
+    }
+    class CsrfResponse {
+        <<record>>
+        String token
+    }
+}
+namespace Users {
+    class UserController {
+        +me(authentication) UserResponse
+    }
+    class UserAccount {
+        -Long id
+        -String email
+        -String passwordHash
+        -String displayName
+        -LocalDateTime createdAt
+        -LocalDateTime updatedAt
+        +getId()
+        +getEmail()
+        +getPasswordHash()
+        +getDisplayName()
+    }
+    class UserAccountRepository {
+        <<interface>>
+        findByEmailIgnoreCase(email)
+        existsByEmailIgnoreCase(email)
+    }
+    class UserDtos
+    class UserResponse {
+        <<record>>
+        Long id
+        String email
+        String displayName
+        +from(user) UserResponse
+    }
+}
+namespace ImageUploads {
+    class ImageUploadController {
+        +initiate(auth, request)
+        +upload(auth, id, image)
+        +list(auth)
+        +analysis(auth, id)
+        +retryAnalysis(auth, id)
+        +delete(auth, id)
+        +image(auth, id, variant)
+    }
+    class UploadRequest {
+        <<record>>
+        String filename
+        String mediaType
+        long sizeBytes
+        String categoryId
+    }
+    class ImageUploadService {
+        +initiate(email, filename, type, size, category)
+        +complete(email, id, image)
+        +list(email)
+        +ready(email, id)
+        +get(email, id)
+        +content(email, id, thumbnail)
+        +delete(email, id)
+        +analysis(email, id)
+        +retryAnalysis(email, id)
+    }
+    class UploadResponse {
+        <<record>>
+        String id
+        String status
+        String uploadUrl
+        String categoryId
+        String thumbnailUrl
+        String originalUrl
+        String analysisStatus
+        String suggestedCategoryId
+        boolean autoCategory
+    }
+    class AnalysisResponse {
+        <<record>>
+    }
+    class ImageUpload {
+        +String id
+        +UserAccount owner
+        +String filename
+        +String mediaType
+        +long sizeBytes
+        +String categoryId
+        +String status
+        +String storageKey
+        +Instant createdAt
+        +Instant expiresAt
+        +boolean autoCategory
+        +String analysisStatus
+        +int analysisAttempts
+        +Instant analysisAvailableAt
+        +String analysisToken
+        +String analysisError
+        +String analysisJson
+        +String suggestedCategoryId
+    }
+    class ImageUploadRepository {
+        <<interface>>
+        claimable(now, page)
+        lockById(id)
+        lockOwned(id, email)
+        findByIdAndOwner_Email(id, email)
+        findByOwner_EmailAndStatusOrderByCreatedAtDesc(email, status)
+    }
+}
+namespace Storage {
+    class ImageStorage {
+        <<interface>>
+        save(file, expectedType, expectedSize) StoredImage
+        read(key, thumbnail) Resource
+        delete(key)
+    }
+    class LocalImageStorage {
+        +save(file, expectedType, expectedSize)
+        +read(key, thumbnail)
+        +delete(key)
+    }
+    class StoredImage {
+        <<record>>
+        String key
+        String mediaType
+        long size
+    }
+}
+namespace ImageAnalysis {
+    class ImageAnalysisWorker {
+        +imageAnalysisScheduler()
+        +processNext()
+    }
+    class ImageAnalysisJobs {
+        +claim() Job
+        +claimOwned(id, email) Job
+        +finish(job, raw, category, complete, error)
+    }
+    class Job {
+        <<record>>
+        String id
+        String key
+        String token
+    }
+    class ImageAnalysisProcessor {
+        +process(job)
+    }
+    class PythonImageAnalyzer {
+        +analyze(key) Result
+    }
+    class Result {
+        <<record>>
+        String raw
+        String category
+        boolean complete
+    }
+}
+namespace CommandLine {
+    class ImagePipelineCli {
+        +parse(args) Options
+        +run(args) int
+    }
+    class CliConfiguration
+    class Options {
+        <<record>>
+        String command
+        Map values
+        +required(key) String
+    }
+    class CliInput
+    class LocalFile {
+        +getOriginalFilename()
+        +getContentType()
+        +getSize()
+        +getBytes()
+        +getInputStream()
+    }
+    class CliLogin {
+        +authenticate(email, password) String
+    }
+    class CliMenu {
+        show()
+        select(selection)
+    }
+    class BatchImageUploader {
+        +discover(directory)
+        +upload(paths, owner, category, service, progress)
+        run(input, upload, progress)
+    }
+    class Item {
+        <<record>>
+        Path path
+        String uploadId
+        boolean saved
+        String error
+    }
+    class Summary {
+        <<record>>
+        List items
+        int succeeded
+        int failed
+    }
+    class Upload {
+        <<interface>>
+        save(path) String
+    }
+    class UploadFailure
+}
+namespace SpringFramework {
+    class JpaRepository {
+        <<interface>>
+    }
+    class PasswordEncoder {
+        <<interface>>
+    }
+    class BCryptPasswordEncoder
+    class AuthenticationManager {
+        <<interface>>
+    }
+    class SecurityContextRepository {
+        <<interface>>
+    }
+    class HttpSessionSecurityContextRepository
+    class SessionAuthenticationStrategy {
+        <<interface>>
+    }
+    class ChangeSessionIdAuthenticationStrategy
+    class MultipartFile {
+        <<interface>>
+    }
+}
+ApiApplication ..> ImagePipelineCli : selects CLI mode
+HealthController ..> HealthResponse : returns
+ApiExceptionHandler ..> AuthController : handles exceptions
+ApiExceptionHandler ..> UserController : handles exceptions
+ApiExceptionHandler ..> ImageUploadController : handles exceptions
+SecurityConfiguration --> UserAccountRepository
+SecurityConfiguration ..> BCryptPasswordEncoder : creates
+SecurityConfiguration ..> AuthenticationManager : exposes
+SecurityConfiguration ..> HttpSessionSecurityContextRepository : creates
+SecurityConfiguration ..> ChangeSessionIdAuthenticationStrategy : creates
+BCryptPasswordEncoder ..|> PasswordEncoder
+HttpSessionSecurityContextRepository ..|> SecurityContextRepository
+ChangeSessionIdAuthenticationStrategy ..|> SessionAuthenticationStrategy
+AuthController --> UserAccountRepository
+AuthController --> PasswordEncoder
+AuthController --> AuthenticationManager
+AuthController --> SecurityContextRepository
+AuthController --> SessionAuthenticationStrategy
+AuthController ..> RegisterRequest : accepts
+AuthController ..> LoginRequest : accepts
+AuthController ..> CsrfResponse : returns
+AuthController ..> UserResponse : returns
+AuthDtos ..> RegisterRequest : declares nested type
+AuthDtos ..> LoginRequest : declares nested type
+AuthDtos ..> CsrfResponse : declares nested type
+UserController --> UserAccountRepository
+UserController ..> UserResponse : returns
+UserDtos ..> UserResponse : declares nested type
+UserResponse ..> UserAccount : maps from
+UserAccountRepository --|> JpaRepository
+UserAccountRepository ..> UserAccount : persists
+ImageUploadController --> ImageUploadService
+ImageUploadController --> ImageStorage
+ImageUploadController ..> UploadRequest : accepts nested type
+ImageUploadService --> ImageUploadRepository
+ImageUploadService --> UserAccountRepository
+ImageUploadService --> ImageStorage
+ImageUploadService ..> UploadResponse : returns nested type
+ImageUploadService ..> AnalysisResponse : returns nested type
+ImageUploadRepository --|> JpaRepository
+ImageUploadRepository ..> ImageUpload : persists
+ImageUpload "0..*" --> "1" UserAccount : owner
+LocalImageStorage ..|> ImageStorage
+ImageStorage ..> StoredImage : declares and returns
+ImageStorage ..> MultipartFile : accepts
+ImageAnalysisWorker --> ImageAnalysisJobs
+ImageAnalysisWorker --> ImageAnalysisProcessor
+ImageAnalysisJobs --> ImageUploadRepository
+ImageAnalysisJobs ..> Job : declares and returns
+ImageAnalysisProcessor --> ImageAnalysisJobs
+ImageAnalysisProcessor --> PythonImageAnalyzer
+ImageAnalysisProcessor ..> Job : processes
+PythonImageAnalyzer --> ImageStorage
+PythonImageAnalyzer ..> Result : declares and returns
+ImagePipelineCli ..> CliConfiguration : bootstraps
+ImagePipelineCli ..> Options : parses
+ImagePipelineCli ..> CliInput : reads input
+ImagePipelineCli ..> LocalFile : wraps image
+ImagePipelineCli ..> CliLogin : authenticates
+ImagePipelineCli ..> CliMenu : opens
+ImagePipelineCli ..> ImageUploadService
+ImagePipelineCli ..> ImageAnalysisJobs
+ImagePipelineCli ..> ImageAnalysisProcessor
+CliLogin --> UserAccountRepository
+CliLogin --> BCryptPasswordEncoder
+CliMenu --> CliInput
+CliMenu ..> UserAccountRepository
+CliMenu ..> ImageUploadService
+CliMenu ..> ImageAnalysisJobs
+CliMenu ..> ImageAnalysisProcessor
+CliMenu ..> BatchImageUploader
+LocalFile ..|> MultipartFile
+BatchImageUploader ..> LocalFile
+BatchImageUploader ..> ImageUploadService
+BatchImageUploader ..> Upload : invokes callback
+BatchImageUploader ..> Summary : returns
+BatchImageUploader ..> UploadFailure : reports failure
+Summary --> Item : contains results

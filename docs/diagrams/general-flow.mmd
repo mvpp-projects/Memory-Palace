@@ -1,0 +1,47 @@
+%% Automatic categorization is supported by backend and CLI; frontend auto selection/polling is pending.
+%%{init: {"theme":"base","themeVariables":{"background":"#ffffff","primaryColor":"#fff1f2","primaryTextColor":"#7f1d1d","primaryBorderColor":"#dc2626","secondaryColor":"#ffffff","tertiaryColor":"#fee2e2","lineColor":"#dc2626","textColor":"#7f1d1d"}}}%%
+flowchart TD
+    Start(["Open application"]) --> Session["GET /api/users/me"]
+    Session --> LoggedIn{"Valid session?"}
+    LoggedIn -->|Yes| Palace["Open Palace / Photo Library"]
+    LoggedIn -->|No| Login["Show login or registration"]
+    Login --> NewUser{"Create account?"}
+    NewUser -->|Yes| Register["Register account<br/>Store BCrypt password hash"]
+    NewUser -->|No| Credentials["Submit email and password"]
+    Register --> Credentials
+    Credentials --> Verify{"Credentials valid?"}
+    Verify -->|No| Error["Show login error"]
+    Error --> Login
+    Verify -->|Yes| SaveSession["Save authentication in server session<br/>Browser carries session cookie"]
+    SaveSession --> Palace
+    Palace --> List["Load user's ready uploads"]
+    List --> View["Browse images and categories"]
+    View --> Action{"Choose action"}
+    Action -->|Upload| Select["Select JPEG or PNG and category"]
+    Select --> Initiate["POST /api/uploads<br/>Create pending upload"]
+    Initiate --> Content["PUT upload content<br/>Session cookie + CSRF token"]
+    Content --> Valid{"Ownership, expiry,<br/>size and image content valid?"}
+    Valid -->|No| Rejected["Return error<br/>Correct or restart upload"]
+    Valid -->|Yes| Store["Save original and generate thumbnail"]
+    Store --> Ready["Commit ready upload<br/>Queue analysis in MySQL"]
+    Ready --> View
+    Ready --> Runner{"Analysis runner available?"}
+    Runner -->|No| Queued["Remain queued"]
+    Runner -->|Enabled worker or CLI| Claim["Claim job with lease and token"]
+    Queued -.->|Worker enabled or CLI invoked later| Claim
+    Claim --> Python["Send original to Python service"]
+    Python --> Result{"Analysis complete?"}
+    Result -->|Yes| Persist["Save full JSON and suggested category"]
+    Persist --> Auto{"Automatic category requested?"}
+    Auto -->|Yes| Categorize["Apply supported suggested category"]
+    Auto -->|No| Preserve["Keep user-selected category"]
+    Categorize --> Complete["Mark analysis complete"]
+    Preserve --> Complete
+    Result -->|Failure or partial result| Attempts{"Fewer than 3 attempts?"}
+    Attempts -->|Yes| Retry["Save available partial output<br/>Queue with retry delay"]
+    Retry --> Runner
+    Attempts -->|No| Failed["Mark analysis failed<br/>Image remains available"]
+    Action -->|Delete| Delete["Soft-delete upload<br/>Revoke image access"]
+    Delete --> View
+    Action -->|Logout| Logout["Invalidate session<br/>Clear frontend image cache"]
+    Logout --> Login
