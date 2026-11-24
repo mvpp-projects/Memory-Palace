@@ -30,6 +30,7 @@ final class CliMenu {
              9  Folders                        /api/folders
             10  Tags                           /api/tags
             11  My account                     GET /api/users/me
+            12  Batch upload folder            3 Java worker threads + live progress
              0  Logout and exit
             Choose a number, type menu, or use analyze/process/status commands.
             Actions call the same backend services locally; no HTTP server is required.
@@ -90,7 +91,36 @@ final class CliMenu {
             case "9" -> catalog("folders");
             case "10" -> catalog("tags");
             case "11" -> print(context.getBean(CliCatalog.class).run("profile", owner, null, null, null));
+            case "12" -> batch(uploads);
             default -> io.printf("Unknown menu choice.%n");
+        }
+    }
+    private void batch(ImageUploadService uploads) throws IOException {
+        String directory = required("Folder containing JPEG/PNG images: ");
+        if (directory.startsWith("\"") && directory.endsWith("\"")) directory = directory.substring(1, directory.length()-1);
+        var paths = BatchImageUploader.discover(Path.of(directory));
+        if (paths.isEmpty()) { io.printf("No JPEG/PNG files found in that folder (subfolders are not scanned).%n"); return; }
+        io.printf("Found %d images. Uploading as %s with 3 platform threads; category=auto.%n", paths.size(), owner);
+        BatchImageUploader.Summary summary;
+        try { summary = BatchImageUploader.upload(paths, owner, "auto", uploads, message -> io.printf("%s%n", message)); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IOException("Batch interrupted; inspect saved uploads before retrying", e); }
+        io.printf("Batch upload finished: %d saved, %d failed.%n", summary.succeeded(), summary.failed());
+        if (summary.succeeded() == 0) return;
+        if (ask("Run queued analysis sequentially now? [Y/n]: ").equalsIgnoreCase("n")) {
+            io.printf("Analysis remains queued. Use menu 4 or an enabled Spring web worker to process it.%n");
+            return;
+        }
+        int index = 0;
+        var jobs = context.getBean(com.memorypalace.api.upload.ImageAnalysisJobs.class);
+        var processor = context.getBean(com.memorypalace.api.upload.ImageAnalysisProcessor.class);
+        for (var item : summary.items()) {
+            if (!item.saved()) continue;
+            io.printf("Analysis %d/%d: %s | Upload ID: %s%n", ++index, summary.succeeded(), item.path().getFileName(), item.uploadId());
+            try {
+                processor.process(jobs.claimOwned(item.uploadId(), owner));
+                var result = uploads.get(owner, item.uploadId());
+                io.printf("Upload ID: %s | category=%s | analysis=%s%n", result.id(), result.categoryId(), result.analysisStatus());
+            } catch (Exception e) { io.printf("Analysis could not finish for %s: %s%n", item.uploadId(), e.getMessage()); }
         }
     }
     private void catalog(String area) throws IOException {
