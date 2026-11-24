@@ -26,6 +26,12 @@ class ImageUploadControllerTests {
         mvc.perform(get("/api/uploads/id/thumbnail")).andExpect(status().isUnauthorized());
         verifyNoInteractions(service, storage);
     }
+    @Test void analysisRequiresAuthenticationAndRetryRequiresCsrf() throws Exception {
+        mvc.perform(get("/api/uploads/id/analysis")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/uploads/id/analysis/retry").with(user("a@example.com")))
+            .andExpect(status().isForbidden());
+        verifyNoInteractions(service);
+    }
     @Test void multipartRequiresCsrf() throws Exception {
         mvc.perform(multipart("/api/uploads/id/content").file(new MockMultipartFile("file", new byte[]{1}))
             .with(request -> { request.setMethod("PUT"); return request; }).with(user("a@example.com")))

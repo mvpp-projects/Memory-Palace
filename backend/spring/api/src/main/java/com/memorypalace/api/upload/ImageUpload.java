@@ -22,10 +22,19 @@ public class ImageUpload {
     @Column(length = 36) String storageKey;
     @Column(nullable = false) Instant createdAt;
     @Column(nullable = false) Instant expiresAt;
+    @Column(nullable = false) boolean autoCategory;
+    @Column(nullable = false, length = 16) String analysisStatus = "not_requested";
+    @Column(nullable = false) int analysisAttempts;
+    Instant analysisAvailableAt;
+    @Column(length = 36) String analysisToken;
+    @Column(length = 64) String analysisError;
+    @Column(columnDefinition = "LONGTEXT") String analysisJson;
+    @Column(length = 32) String suggestedCategoryId;
     protected ImageUpload() {}
     ImageUpload(UserAccount owner, String filename, String type, long size, String category) {
         id = UUID.randomUUID().toString(); this.owner = owner; this.filename = filename;
-        mediaType = type; sizeBytes = size; categoryId = category; status = "pending";
+        mediaType = type; sizeBytes = size; autoCategory = "auto".equals(category);
+        categoryId = autoCategory ? "everyday" : category; status = "pending";
         createdAt = Instant.now(); expiresAt = createdAt.plusSeconds(900);
     }
 }

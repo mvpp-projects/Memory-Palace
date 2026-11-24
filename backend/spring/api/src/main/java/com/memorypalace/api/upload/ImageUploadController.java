@@ -27,6 +27,12 @@ public class ImageUploadController {
         return service.complete(auth.getName(), id, image);
     }
     @GetMapping public List<ImageUploadService.UploadResponse> list(Authentication auth) { return service.list(auth.getName()); }
+    @GetMapping("/{id}/analysis")
+    public ImageUploadService.AnalysisResponse analysis(Authentication auth, @PathVariable String id) {
+        return service.analysis(auth.getName(), id);
+    }
+    @PostMapping("/{id}/analysis/retry") @ResponseStatus(HttpStatus.ACCEPTED)
+    public void retryAnalysis(Authentication auth, @PathVariable String id) { service.retryAnalysis(auth.getName(), id); }
     @DeleteMapping("/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(Authentication auth, @PathVariable String id) { service.delete(auth.getName(), id); }
     @GetMapping("/{id}/{variant:thumbnail|original}")

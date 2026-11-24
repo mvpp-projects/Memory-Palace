@@ -27,3 +27,8 @@ server:
 
 storage:
   root: ${STORAGE_ROOT:./data/images}
+
+analysis:
+  enabled: ${IMAGE_ANALYSIS_ENABLED:false}
+  python-url: ${IMAGE_ANALYSIS_PYTHON_URL:http://127.0.0.1:8001}
+  include-people: ${IMAGE_ANALYSIS_INCLUDE_PEOPLE:true}

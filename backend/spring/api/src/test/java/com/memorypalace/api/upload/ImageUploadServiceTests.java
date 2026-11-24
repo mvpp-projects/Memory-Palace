@@ -46,6 +46,8 @@ class ImageUploadServiceTests {
         TransactionSynchronizationManager.initSynchronization();
         try {
             assertEquals("ready", service.complete(owner.getEmail(), upload.id, image).status());
+            assertEquals("queued", upload.analysisStatus);
+            assertNotNull(upload.analysisAvailableAt);
             assertEquals("ready", service.complete(owner.getEmail(), upload.id, image).status());
             verify(storage, times(1)).save(any(), anyString(), anyLong());
             for (var synchronization : TransactionSynchronizationManager.getSynchronizations())
