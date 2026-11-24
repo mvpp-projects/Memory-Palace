@@ -1,7 +1,5 @@
 ﻿# Memory Palace
 
-> Integration update: real account sessions and local JPEG/PNG uploads with server-generated thumbnails are now connected. Run Spring Boot and MySQL using the [backend setup](../backend/spring/api/README.md); the frontend-only behavior described below is historical. Uploaded images persist; favorites remain session-only.
-
 Explore your memories through an interactive 3D brain.
 
 ## Problem statement
@@ -12,65 +10,103 @@ Memory Palace explores a spatial approach to photo browsing: associate categorie
 
 ## Introduction
 
-Memory Palace is a React web application that combines a 3D brain visualization with a categorized photo library. Clicking the brain plays an explosion animation and reveals glowing fragments. Each highlighted fragment provides access to a memory category.
+Memory Palace is a full-stack application made of three parts:
 
-The current project is a **frontend prototype** with 52 sample photo records across 13 categories, a demo sign-in screen, and local photo selection. A backend, real authentication, cloud storage, and AI categorization are planned capabilities.
-
-## Current features
-
-- **Interactive brain:** animated GLB model, glowing outlines, bloom, and camera transitions between fragments.
-- **Fragment physics:** passive pieces respond to hover after the explosion; highlighted fragments retain their animated positions.
-- **Preserved scene:** switching from Brain to Home and back preserves the exploded model and camera position. Rendering and physics pause while hidden.
-- **Photo library:** browse categories or all memories, inspect photo details, and toggle favorites.
-- **Search and filters:** search titles, people, locations, tags, and category names; filter by year, location, and favorites; sort by newest, oldest, or title.
-- **Local photo uploads:** add multiple images to a selected fragment and remove them through its upload panel. Supports JPG, PNG, WebP, GIF, and AVIF, up to 20 MB per file.
-- **Demo sign-in:** a browser-based email session with an optional Remember me setting.
-- **Responsive interface:** shared navigation, a landing page, fragment controls, and a photo collection panel.
-
-The 13 categories are Everyday, Travel, Family, Friends, Nature, Celebrations, Food, Pets, City life, Adventure, Art & culture, Work & learning, and Quiet moments.
-
-### Data and persistence
-
-Selected images are held in memory using browser object URLs; they are not sent to a server. Uploaded photos, favorite changes, and scene state survive navigation within the running app but reset on page reload. Uploaded photo dates represent the upload date; location, people, and tags are not automatically extracted.
-
-Demo sign-in stores only the email in session storage, or local storage when Remember me is selected. It does not authenticate an account or save passwords. The brain is accessible without signing in.
-
-Sample photographs come from Picsum Photos. Their captions and metadata are fictional and may not match the image content.
-
-## Current tech stack
-
-Versions reflect dependency ranges declared in `package.json`; `package-lock.json` records resolved dependencies.
-
-| Layer | Technology | Purpose |
+| Part | Location | Role |
 | --- | --- | --- |
-| UI | React and React DOM `~19.2.8` | Components, state, and rendering |
-| Language and styling | JavaScript with JSX, CSS | Application logic and responsive layouts |
-| Routing | React Router DOM `^7.18.3` | Home, login, and brain routes |
-| 3D engine | Three.js `^0.185.0` | Models, materials, and animation |
-| React 3D integration | React Three Fiber `^9.7.0` | React-managed WebGL canvas |
-| Scene utilities | Drei `^10.7.8` | Model loading, animation helpers, and orbit controls |
-| Physics | React Three Rapier `^2.2.0` | Fragment bodies and hover interactions |
-| Effects | React Three Postprocessing `^3.1.1`, Postprocessing `^6.39.4` | Bloom and visual effects |
-| Build tools | Vite `^8.2.2`, React plugin `^6.1.0` | Development server and production bundling |
-| Code quality | ESLint `^10.9.0` | JavaScript and React lint checks |
-| Testing | Node.js built-in test runner | Library, picking, physics, and upload checks |
-| Assets and storage | Animated GLB, browser memory, Web Storage | Brain asset, temporary photos, and demo session |
+| Web app | [`memorypalace/`](./) | React + Three.js 3D brain, photo library, login, uploads |
+| API | [`backend/spring/api/`](../backend/spring/api/README.md) | Spring Boot + MySQL: accounts, sessions, uploads, thumbnails, files/folders/tags, analysis queue, CLI |
+| Image pipeline | [`backend/python/image-pipeline/`](../backend/python/image-pipeline/README.md) | Local Python service: EXIF metadata, person detection, Qwen vision scene analysis, category suggestions |
 
-## How to run the project
+Clicking the brain plays an explosion animation and reveals glowing fragments. Each highlighted fragment opens one of 13 memory categories: Everyday, Travel, Family, Friends, Nature, Celebrations, Food, Pets, City life, Adventure, Art & culture, Work & learning, and Quiet moments.
+
+```
+React (Vite, :5173) ──/api──▶ Spring Boot (:8080) ──▶ MySQL + local image storage
+                                     │ background worker
+                                     ▼
+                          Python image pipeline (:8001)
+                   EXIF · person detection · Qwen3-VL scene analysis
+```
+
+## Project status
+
+### Accomplished
+
+**Web app**
+- Interactive brain: animated GLB model, explosion, glowing outlines, bloom, camera transitions, and Rapier physics on passive fragments. Scene state is preserved across navigation.
+- Photo library with search, filters (year, location, favorites), sorting, and photo details.
+- Real registration, login, logout, and session restore (`/api/users/me`) through `AuthContext`; the brain requires a session.
+- API client that fetches a CSRF token before every mutation.
+- Uploads go to the backend and persist: uploaded photos are reloaded from `GET /api/uploads` and can be deleted.
+
+**Spring Boot API**
+- Session authentication with Spring Security, BCrypt, CSRF protection, and a 30-minute idle timeout.
+- REST endpoints for accounts, folders, files (with versions), and tags.
+- Image upload flow: create upload → `PUT` content → content verification, original storage, synchronous 480×480 PNG thumbnail, file/version records. JPEG/PNG only, up to 20 MiB and 25 MP. Soft delete with ownership-checked image routes.
+- Durable background analysis queue (schema `003_image_analysis.sql`): queued atomically with the upload, single-thread worker, 15-minute lease, up to 3 attempts with backoff, claim tokens against stale results.
+- Automatic categorisation with `categoryId: "auto"`. Family/Friends are never inferred; user-chosen categories are kept; the full Python response is stored in `analysis_json`.
+- `GET /api/uploads/{id}/analysis` and `POST /api/uploads/{id}/analysis/retry`.
+- Standalone CLI in the same JAR (`java -jar ... cli login`): an interactive menu covering upload + analysis, exports, files, folders, tags, and profile, without starting the web server.
+
+**Python image pipeline**
+- EXIF extraction (capture time, timezone, GPS, camera/lens) through Pillow or ExifTool, with no guessed values.
+- Person detection (Faster R-CNN, optional tiling for distant people) with crop export and per-person/face descriptions.
+- Qwen3-VL-8B scene context: captions, objects, activities, and suggested categories, validated against a strict schema (version 1.3).
+- Local FastAPI service (`POST /v1/analyze`, `GET /health`) called by the Java worker, plus a standalone CLI.
+
+### Verified (2026-11-24)
+
+| Suite | Result |
+| --- | --- |
+| Frontend unit tests (`node --test`) | 13 / 13 pass |
+| Spring focused tests (auth, upload, storage, analysis, CLI) | 33 / 33 pass |
+| Python pipeline tests | 26 / 26 pass |
+
+`ApiApplicationTests` (full context boot) requires a running MySQL database and was not part of this run. Real GPU inference and a full MySQL → Java → Python run need local end-to-end validation.
+
+### Still to do
+
+- **Frontend for AI results:** offer the "auto" category on upload and poll/refresh to show analysis status and suggested categories.
+- Persist favorites; they are still session-only.
+- Show extracted metadata (date, location, people) in photo details instead of upload date / "Not specified".
+- Versioned database migrations (Flyway/Liquibase) and database integration tests.
+- EXIF orientation for thumbnails, more image formats, upload list pagination, and cleanup of orphaned or expired uploads.
+- Reverse geocoding, face grouping across photos, and semantic search.
+- Account recovery, login rate limits, browser end-to-end tests, and production deployment.
+
+## How to run
+
+Full setup details are in the [API README](../backend/spring/api/README.md) and the [pipeline README](../backend/python/image-pipeline/README.md).
 
 ### Prerequisites
 
-- Node.js 22.12 or newer in the 22.x release line. The project's Vite requirement also permits Node.js 20.19+ in the 20.x line.
-- npm, included with Node.js.
-- A browser with WebGL support.
-- The model at `public/models/brain.glb` inside the application directory.
-- Internet access to install dependencies and load remote sample photographs.
+- Node.js 22.12+ (or 20.19+), JDK 21, MySQL 8.
+- Python 3.11+ with a CUDA-capable NVIDIA GPU for vision and person analysis (optional; uploads work without it).
 
-No API keys, environment variables, or backend service are required for the current demo.
+### 1. Database
 
-### Start development
+Create a database (default `memory_palace`). Apply the base schema from [DATABASE-STRUCTURE-README.md](DATABASE-STRUCTURE-README.md), then apply `backend/spring/api/schema/002_image_uploads.sql` and `003_image_analysis.sql` once, in that order.
 
-From the repository root:
+### 2. Python pipeline (optional, for auto-categorisation)
+
+```powershell
+cd backend/python/image-pipeline
+$env:IMAGE_VISION_ENABLED = '1'
+$env:IMAGE_PEOPLE_ENABLED = '1'
+.\.venv\Scripts\python.exe -m uvicorn image_pipeline.api:create_app --factory --host 127.0.0.1 --port 8001 --workers 1
+```
+
+### 3. Spring Boot API
+
+```powershell
+cd backend/spring/api
+$env:DB_USERNAME = '...'; $env:DB_PASSWORD = '...'
+$env:STORAGE_ROOT = 'C:\absolute\path\to\images'
+$env:IMAGE_ANALYSIS_ENABLED = 'true'   # only if the Python service is running
+.\mvnw.cmd spring-boot:run
+```
+
+### 4. Web app
 
 ```sh
 cd memorypalace
@@ -78,91 +114,52 @@ npm ci
 npm run dev
 ```
 
-If your terminal is already in the directory containing `package.json`, skip `cd memorypalace`. Open the local URL printed by Vite.
+Open the Vite URL, create an account, and enter the palace. Vite forwards `/api` to port 8080.
 
-### Build and preview
-
-```sh
-npm run build
-npm run preview
-```
-
-The build is written to `dist/`. Preview serves that production build locally for inspection.
-
-### Lint and test
+### Tests
 
 ```sh
-npm run lint
-node --test src/data/library.test.mjs src/components/fragmentPicking.test.mjs src/components/fragmentPhysics.test.mjs src/components/fragmentPhotos.test.mjs
+# Frontend
+cd memorypalace && npm run lint && node --test src/data/library.test.mjs src/components/*.test.mjs src/services/api.test.mjs
+# API (no database needed)
+cd backend/spring/api && ./mvnw.cmd "-Dtest=AuthSecurityTests,ImageAnalysisTests,ImageUploadServiceTests,ImageUploadControllerTests,LocalImageStorageTests,ImagePipelineCliTests,Cli*Tests" test
+# Pipeline
+cd backend/python/image-pipeline && .\.venv\Scripts\python.exe -m pytest
 ```
 
-Tests cover photo filtering, fragment identification, physics helpers, and temporary photo management. Physics checks include simulation using geometry from the actual brain model.
+## Using the app
 
-## Using the demo
-
-1. Open Home and select **Enter the palace**, or navigate directly to `/brain`.
+1. Open Home and select **Enter the palace**; sign in or register.
 2. Click the brain to start the explosion and reveal its memory fragments.
-3. Click a glowing fragment or use the fragment sidebar to explore a category. Scroll over the brain to move between views, and drag to orbit.
+3. Click a glowing fragment or use the sidebar to explore a category. Scroll to move between views and drag to orbit.
 4. Open the photo collection to search, filter, sort, and inspect memories.
-5. Use **+ Add photos** in a selected fragment's upload panel to attach local images. Choose a specific fragment before adding photos.
-6. Open a photo to inspect its metadata or change its favorite status. Close the details dialog using its close button or Escape.
-7. Visit Home and return to Brain to continue from the preserved scene state.
+5. Use **+ Add photos** in a fragment's upload panel to upload JPEG/PNG images to that category. They are stored on the server and reappear after reload.
+6. Return to Home and back to Brain to continue from the preserved scene.
+
+Sample photos (52 fictional records from Picsum Photos) are still shown alongside your uploads.
 
 ## Project structure
 
-Paths below are relative to the application directory, `memorypalace/`.
-
 | Path | Responsibility |
 | --- | --- |
-| `src/main.jsx` | React entry point and router setup |
-| `src/App.jsx` | Routes, demo session, and retained palace view |
-| `src/Palace.jsx` | Scene, category selection, and gallery integration |
-| `src/components/Home.jsx` | Landing page |
-| `src/components/Login.jsx` | Demo sign-in form |
-| `src/components/Navbar.jsx` | Shared navigation |
-| `src/components/brain.jsx` | Explosion, highlighting, and camera movement |
-| `src/components/ActiveFragment.jsx` | Selected-fragment presentation |
-| `src/components/PhysicsFragments.jsx` | Fragment bodies and hover response |
-| `src/components/fragmentPhysics.mjs` | Physics settings and helpers |
-| `src/components/fragmentPicking.mjs` | Fragment identification helpers |
-| `src/components/PhotoLibrary.jsx` | Gallery, filters, favorites, and details |
-| `src/components/FragmentPhotoUploader.jsx` | Local photo selection and removal |
-| `src/components/fragmentPhotos.mjs` | In-memory uploaded-photo store |
-| `src/data/library.js` | Categories, sample records, and filtering |
-| `public/models/brain.glb` | Animated brain asset |
-| `docs/LLD.md` | Design notes and proposed API contracts |
-| `vite.config.js` | Build configuration |
-
-## How it works
-
-`App.jsx` owns routing and the demo user session. After the first visit to Brain, it retains the palace component across navigation. `Palace.jsx` connects category selection, the 3D scene, and the photo library, and pauses rendering and physics when inactive.
-
-The brain starts with its baked explosion animation. Once the animation finishes and its final transforms are applied, the app captures fragment world poses. Passive fragments then receive zero-gravity Rapier bodies with damping, hover impulses, and restoring forces. Highlighted fragments retain their animated positions and act as navigation targets.
-
-The library combines sample records from `src/data/library.js` with locally selected images from `fragmentPhotos.mjs`. Filtering and sorting run in the browser. See the [low-level design](docs/LLD.md) for additional design notes and proposed backend contracts; proposed APIs are not implemented services.
-
-## Deployment
-
-Build the project and deploy the contents of `dist/` to a static web host. Configure the host to rewrite application routes such as `/brain` and `/login` to `index.html`, so direct links and page refreshes work. Keep the model available at `/models/brain.glb`.
-
-Current asset paths assume hosting at the domain root. Hosting under a subdirectory requires adjusting asset paths and the application base configuration.
-
-## Current limitations
-
-- No backend, authenticated accounts, durable photo storage, or cross-device synchronization.
-- Local uploads and favorite changes are temporary and are not isolated into authenticated user libraries.
-- Categories use 13 fixed fragment slots; changes must keep category definitions and camera mappings aligned.
-- No automatic image classification, facial recognition, EXIF extraction, or semantic search.
-- The scene requires WebGL and can be demanding on lower-powered devices.
-- Dedicated model-loading error screens, a WebGL fallback, and full keyboard navigation of the scene remain to be implemented.
+| `memorypalace/src/App.jsx`, `Palace.jsx` | Routes, retained palace view, scene + library integration |
+| `memorypalace/src/contexts/AuthContext.jsx` | Session state, login/register/logout |
+| `memorypalace/src/services/api.mjs` | Fetch wrapper with CSRF handling |
+| `memorypalace/src/components/` | Brain, physics, fragments, library, uploader, UI |
+| `memorypalace/src/components/fragmentPhotos.mjs` | Upload store backed by `/api/uploads` |
+| `memorypalace/src/data/library.js` | Categories, sample records, filtering |
+| `memorypalace/docs/LLD.md` | Low-level design notes |
+| `backend/spring/api/src/main/java/.../auth, user` | Registration, login, sessions, profile |
+| `.../file, folder, tag` | File metadata/versions, folders, tags |
+| `.../upload` | Uploads, storage, thumbnails, analysis queue/worker, Python client |
+| `.../cli` | Standalone interactive CLI |
+| `backend/spring/api/schema/` | SQL scripts 002 (uploads) and 003 (analysis) |
+| `backend/python/image-pipeline/src/image_pipeline/` | `metadata`, `people`, `vision`, `pipeline`, `api`, `cli`, `crops` |
 
 ## Future scope
 
-- **Accounts and storage:** real authentication, per-user libraries, persistent metadata, and cloud image storage.
-- **Automatic organization:** suggested categories, editable tags, and metadata extraction, with user control over assignments.
-- **Smarter retrieval:** natural-language and semantic search for memories described by context.
-- **Custom palaces:** user-defined categories, configurable fragment mappings, and alternative spatial layouts.
+- **Smarter retrieval:** natural-language and semantic search over the stored analysis.
+- **Custom palaces:** user-defined categories, configurable fragment mappings, and alternative layouts.
 - **Richer memories:** notes, audio, video, and timelines alongside photographs.
-- **Sharing:** private shared collections and collaborative memory spaces with access controls.
-- **Performance and accessibility:** optimized assets, improved mobile controls, keyboard scene navigation, and a lightweight gallery fallback.
-- **Production readiness:** end-to-end browser tests, reliable loading and error states, deployment automation, and monitoring.
+- **Sharing:** private shared collections with access controls.
+- **Performance and accessibility:** optimized assets, mobile controls, keyboard scene navigation, a WebGL fallback, and a lightweight gallery mode.
