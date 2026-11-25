@@ -26,11 +26,8 @@ final class CliMenu {
              5  Export full analysis JSON
              6  Save original or thumbnail     GET /api/uploads/{id}/original|thumbnail
              7  Delete uploaded image          DELETE /api/uploads/{id}
-             8  Files                          /api/files
-             9  Folders                        /api/folders
-            10  Tags                           /api/tags
-            11  My account                     GET /api/users/me
-            12  Batch upload folder            3 Java worker threads + live progress
+             8  My account                     GET /api/users/me
+             9  Batch upload folder            3 Java worker threads + live progress
              0  Logout and exit
             Choose a number, type menu, or use analyze/process/status commands.
             Actions call the same backend services locally; no HTTP server is required.
@@ -45,13 +42,6 @@ final class CliMenu {
         String value = ask(prompt);
         if (value.isBlank()) throw new IllegalArgumentException("A value is required");
         return value;
-    }
-    private Long number(String prompt, boolean optional) throws IOException {
-        String value = ask(prompt);
-        if (optional && value.isBlank()) return null;
-        long id = Long.parseLong(value);
-        if (id <= 0) throw new IllegalArgumentException("ID must be positive");
-        return id;
     }
     private boolean confirm() throws IOException { return ask("Confirm deletion (yes/no): ").equalsIgnoreCase("yes"); }
     private void print(Object value) { io.printf("%s%n", json.writerWithDefaultPrettyPrinter().writeValueAsString(value)); }
@@ -68,7 +58,7 @@ final class CliMenu {
             case "2" -> {
                 var rows = uploads.list(owner);
                 if (rows.isEmpty()) io.printf("No uploaded images yet.%n");
-                for (var row : rows) io.printf("Upload ID: %s | %s | category=%s | analysis=%s | File ID: %s%n", row.id(), row.title(), row.categoryId(), row.analysisStatus(), row.fileId());
+                for (var row : rows) io.printf("Upload ID: %s | %s | category=%s | analysis=%s%n", row.id(), row.title(), row.categoryId(), row.analysisStatus());
             }
             case "3", "4" -> ImagePipelineCli.execute(new ImagePipelineCli.Options(selection.equals("3") ? "status" : "process",
                 Map.of("id", required("Upload ID: "))), owner, context);
@@ -87,11 +77,10 @@ final class CliMenu {
                 io.printf("Saved %s%n", destination.toAbsolutePath());
             }
             case "7" -> { String id = required("Upload ID: "); if (confirm()) { uploads.delete(owner, id); io.printf("Image moved to trash.%n"); } }
-            case "8" -> catalog("files");
-            case "9" -> catalog("folders");
-            case "10" -> catalog("tags");
-            case "11" -> print(context.getBean(CliCatalog.class).run("profile", owner, null, null, null));
-            case "12" -> batch(uploads);
+            case "8" -> print(context.getBean(com.memorypalace.api.user.repository.UserAccountRepository.class)
+                .findByEmailIgnoreCase(owner).map(com.memorypalace.api.user.dto.UserDtos.UserResponse::from)
+                .orElseThrow(() -> new IllegalArgumentException("User not found")));
+            case "9" -> batch(uploads);
             default -> io.printf("Unknown menu choice.%n");
         }
     }
@@ -122,27 +111,5 @@ final class CliMenu {
                 io.printf("Upload ID: %s | category=%s | analysis=%s%n", result.id(), result.categoryId(), result.analysisStatus());
             } catch (Exception e) { io.printf("Analysis could not finish for %s: %s%n", item.uploadId(), e.getMessage()); }
         }
-    }
-    private void catalog(String area) throws IOException {
-        String[] actions = switch(area) {
-            case "files" -> new String[]{"list", "create", "get", "rename", "move", "delete", "versions", "addTag", "removeTag"};
-            case "folders" -> new String[]{"list", "create", "rename", "move", "delete"};
-            default -> new String[]{"list", "create", "rename", "delete"};
-        };
-        io.printf("%s actions (0 = back):%n", area);
-        for (int i=0; i<actions.length; i++) io.printf("%d  %s%n", i+1, actions[i]);
-        int choice = Integer.parseInt(required("Action: "));
-        if (choice == 0) return;
-        if (choice < 1 || choice > actions.length) throw new IllegalArgumentException("Invalid action");
-        String action = actions[choice-1];
-        Long id = action.equals("list") || action.equals("create") ? null : number("ID: ", false);
-        String name = action.equals("create") || action.equals("rename") ? required("Name: ") : null;
-        Long target = null;
-        if ((area.equals("files") && (action.equals("list") || action.equals("create") || action.equals("move")))
-            || (area.equals("folders") && (action.equals("create") || action.equals("move"))))
-            target = number("Folder/parent ID (blank for none/all): ", true);
-        if (action.equals("addTag") || action.equals("removeTag")) target = number("Tag ID: ", false);
-        if (action.equals("delete") && !confirm()) return;
-        print(context.getBean(CliCatalog.class).run(area + "." + action, owner, id, name, target));
     }
 }

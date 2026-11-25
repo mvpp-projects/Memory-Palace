@@ -19,7 +19,7 @@ public class ImageAnalysisJobs {
     }
     public Job claimOwned(String id, String email) {
         var u = uploads.lockOwned(id, email).orElseThrow(ImageUploadService::missing);
-        if (!u.status.equals("ready") || u.file == null || u.file.getDeletedAt() != null) throw ImageUploadService.missing();
+        if (!u.status.equals("ready")) throw ImageUploadService.missing();
         if (!(u.analysisStatus.equals("queued") || u.analysisStatus.equals("running"))
             || u.analysisAvailableAt == null || u.analysisAvailableAt.isAfter(Instant.now())) return null;
         return claimRow(u);
@@ -37,7 +37,7 @@ public class ImageAnalysisJobs {
     }
     public void finish(Job job, String raw, String category, boolean complete, String error) {
         var u = uploads.lockById(job.id()).orElseThrow();
-        if (!job.token().equals(u.analysisToken) || !u.status.equals("ready") || u.file.getDeletedAt() != null) return;
+        if (!job.token().equals(u.analysisToken) || !u.status.equals("ready")) return;
         if (raw != null) u.analysisJson = raw;
         if (category != null) {
             u.suggestedCategoryId = category;

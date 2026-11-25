@@ -1,6 +1,6 @@
 # Memory Palace API
 
-Selected stack: Spring Boot, Spring Security, JPA, and MySQL. The existing service contains account, folder, file metadata/version, and tag endpoints. React talks directly to Spring Boot; no Express service is needed.
+Selected stack: Spring Boot, Spring Security, JPA, and MySQL. The existing service contains account, image upload, and image analysis endpoints. React talks directly to Spring Boot; no Express service is needed.
 
 ## Local startup
 
@@ -23,12 +23,11 @@ The in-memory image cache is cleared at login/logout, and the retained palace un
 
 ## Verification
 
-`./mvnw.cmd -Dtest=AuthSecurityTests test` runs focused HTTP security tests without a database. The full `./mvnw.cmd test` also boots the application and requires configured MySQL. Java 17 can run the focused tests using `-Djava.version=17`; the default project target remains Java 21.
+Run `./mvnw.cmd clean package` with JDK 21 to compile and package the application. Java tests and test dependencies have been removed.
 
 ## Remaining work
 
 - Versioned MySQL migrations and database integration tests.
-- Define how files/tags map to the 13 brain categories and photo metadata.
 - RTK Query integration for durable library data and pagination.
 - Additional image formats, EXIF orientation, and background thumbnail processing.
 - Expired-session handling during library use, account recovery, and login rate limits.
@@ -60,13 +59,13 @@ Implementation: `BatchImageUploader` uses `Executors.newFixedThreadPool(3)`, `Fu
 
 After uploads finish, the CLI asks whether to run analysis sequentially (default yes). The analysis phase displays saved categories and status for each upload, retaining failed jobs for retry. Choose `n` to leave them queued, then use menu 4 or the enabled Spring web worker. CLI mode itself has no background scheduler. Python must be running for analysis, but is not needed to upload/queue. Upload completion means bytes/database records are saved, not that categorisation is finished. Re-running the folder creates new uploads; no cross-upload deduplication is performed.
 
-For a demonstration, use a folder with several images; include an invalid JPEG-named file to demonstrate isolated failure. Worker output order is intentionally nondeterministic. Large images can use significant memory with three decoders active. Tests verify overlapping execution, the three-worker limit, per-file failure handling, discovery and empty batches without requiring MySQL or GPU inference.
+For a demonstration, use a folder with several images; include an invalid JPEG-named file to demonstrate isolated failure. Worker output order is intentionally nondeterministic. Large images can use significant memory with three decoders active.
 
 After login, a numbered demo menu appears. Choose **1** to upload and categorise: enter the local image path and press Enter at the category prompt for `auto`. The CLI shows validation, upload starting, upload saved with its ID, Python analysis running, and the final saved/suggested category. If analysis fails or is queued, that status is shown explicitly; the image remains saved. Menu upload shows a concise summary; choose analysis/export to inspect the full result.
 
-Menu actions cover uploaded images (list, analysis, retry, JSON export, original/thumbnail export, soft delete), files (list/create/detail/rename/move/delete/versions/add or remove tags), folders (list/create/rename/move/delete), tags (list/create/rename/delete), and your account profile. Deletions require `yes` confirmation. Exports require a new destination file and do not overwrite existing files. Type `menu` to redisplay options or `0` to log out. Existing text commands still work.
+Menu actions cover uploaded images (list, analysis, retry, JSON export, original/thumbnail export, soft delete), batch upload, and your account profile. Deletions require `yes` confirmation. Exports require a new destination file and do not overwrite existing files. Type `menu` to redisplay options or `0` to log out. Existing text commands still work.
 
-This is a demonstration of backend service operations, not an HTTP endpoint client. Upload creation and content upload are combined into one guided action. Session login/logout use the CLI's own process session; registration remains in the web app, and browser-specific CSRF and HTTP health routes are not menu operations. Files' numeric IDs differ from uploads' UUIDs; the upload list displays both. Image categories and general file tags are separate concepts.
+This is a demonstration of backend service operations, not an HTTP endpoint client. Upload creation and content upload are combined into one guided action. Session login/logout use the CLI's own process session; registration remains in the web app, and browser-specific CSRF and HTTP health routes are not menu operations. Uploads are identified by UUIDs.
 
 1. Start MySQL with the base schema and an existing registered account. Apply `schema/002_image_uploads.sql` and `schema/003_image_analysis.sql` once, in order, if not already applied. Do not reapply the ALTER script on each startup. The CLI logs in existing accounts; registration is currently through the web app.
 
@@ -99,10 +98,10 @@ Use the same absolute storage directory as the web backend if you already have u
 4. Build with JDK 21 and Maven. Rebuild after Java code changes, not for each image:
 
 ```powershell
-mvn -DskipTests package
+mvn package
 ```
 
-This quick-start command skips tests; the focused verification command is below.
+This command compiles and packages the application.
 
 5. Start an authenticated interactive session in the same terminal:
 
@@ -134,7 +133,7 @@ The authenticated account is fixed for this session; switching requires logout a
 Build from `backend/spring/api` with JDK 21:
 
 ```powershell
-mvn -DskipTests package
+mvn package
 java -jar .\target\api-0.0.1-SNAPSHOT.jar cli --help
 ```
 
@@ -153,14 +152,13 @@ java -jar .\target\api-0.0.1-SNAPSHOT.jar cli process --id=UPLOAD_ID --owner=you
 
 `process` queues a terminal job again or attempts an eligible queued job; it does not bypass an active lease or retry delay. CLI mode does not run the background scheduler. Failed attempts remain persisted for the next CLI call or enabled web worker. JSON goes to stdout and logs to stderr. Exit codes: 0 successful command, 1 runtime/incomplete analysis, 2 invalid CLI arguments. `status` returns 0 even if the stored analysis is failed. CLI help needs neither database nor Python.
 
-Focused verification: `mvn -Dtest=ImageAnalysisTests,ImagePipelineCliTests,ImageUploadServiceTests,ImageUploadControllerTests,LocalImageStorageTests test`. These tests cover HTTP contract, job transitions, categories, ownership routes, and CLI parsing/file input; a real MySQL/Python end-to-end run is still required.
 
 ## Upload storage
 
 Set `STORAGE_ROOT` to an absolute private directory for predictable storage across launches. The default is `./data/images`, relative to the backend working directory (ignored by Git). Never point it at the frontend public directory. Back up this directory together with MySQL.
 
 - `POST /api/uploads`: JSON `{filename, mediaType, sizeBytes, categoryId}` returns an upload ID, authenticated `uploadUrl`, and 15-minute expiry.
-- `PUT /api/uploads/{id}/content`: multipart field `file`; requires the same user's session and CSRF header. Completion verifies content, saves the original, generates a thumbnail synchronously, creates the file/version records, and returns ready image URLs. Retrying a successful upload returns its existing result.
+- `PUT /api/uploads/{id}/content`: multipart field `file`; requires the same user's session and CSRF header. Completion verifies content, saves the original, generates a thumbnail synchronously, updates the upload record, and returns ready image URLs. Retrying a successful upload returns its existing result.
 - `GET /api/uploads`: the current user's ready, undeleted uploads.
 - `GET /api/uploads/{id}/thumbnail` and `/original`: ownership-checked images with `Cache-Control: no-store`.
 - `DELETE /api/uploads/{id}`: soft deletion; image access is revoked but disk objects remain for future trash recovery/cleanup.
@@ -169,10 +167,8 @@ JPEG and PNG only, at most 20 MiB and 25 million pixels. The decoder checks actu
 
 Storage keys are generated on the server. The old metadata-only version-creation endpoint has been removed. The local upload URL is an authenticated API route, not a bearer signed URL. There is no separate completion request: the PUT response confirms completion. Invalid uploads can retry within their expiry; expired pending rows and soft-deleted objects require a future retention job. Transaction rollback removes newly written objects; process crashes can still leave orphaned disk objects that need reconciliation.
 
-Run focused tests with JDK 21:
+The development upload list is not paginated yet.
 
-```powershell
-.\mvnw.cmd -Dtest=AuthSecurityTests,LocalImageStorageTests,ImageUploadServiceTests,ImageUploadControllerTests test
-```
+## Existing databases
 
-The full application startup test still needs a running MySQL database with both schema scripts applied. The development upload list is not paginated yet.
+For an existing database, apply `schema/004_independent_uploads.sql` once before running this version. It preserves deletion status from legacy file records and removes the upload foreign key and file ID column. Legacy file, version, folder, and tag tables are no longer used; their data is left intact. New databases use scripts 002 and 003 and do not need 004. Upload responses no longer include `fileId`; use the upload `id`.

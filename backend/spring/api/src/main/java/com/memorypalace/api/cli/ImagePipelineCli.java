@@ -37,9 +37,7 @@ public final class ImagePipelineCli {
     @EntityScan("com.memorypalace.api")
     @EnableJpaRepositories("com.memorypalace.api")
     @Import({ImageUploadService.class, LocalImageStorage.class, ImageAnalysisJobs.class,
-        PythonImageAnalyzer.class, ImageAnalysisProcessor.class, CliLogin.class, CliCatalog.class,
-        com.memorypalace.api.file.service.FileService.class, com.memorypalace.api.folder.service.FolderService.class,
-        com.memorypalace.api.tag.service.TagService.class})
+        PythonImageAnalyzer.class, ImageAnalysisProcessor.class, CliLogin.class})
     public static class CliConfiguration {}
 
     public record Options(String command, Map<String, String> values) {
@@ -174,7 +172,7 @@ public final class ImagePipelineCli {
             }
             var analysis = service.analysis(owner, id);
             var upload = service.get(owner, id);
-            System.err.printf("Upload ID: %s%nFile ID: %s%n", id, upload.fileId());
+            System.err.printf("Upload ID: %s%n", id);
             System.err.printf("[4/4] Analysis: %s | Saved category: %s | Suggested category: %s%n",
                 analysis.status(), upload.categoryId(), analysis.suggestedCategoryId() == null ? "none" : analysis.suggestedCategoryId());
             if (analysis.error() != null) System.err.println("Analysis error: " + analysis.error());
