@@ -1,7 +1,5 @@
 package com.memorypalace.api.imageupload.component;
 
-import com.memorypalace.api.imageupload.service.ImageUploadService;
-
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -87,19 +85,15 @@ public class PythonImageAnalyzer {
             return null;
         }
 
-        String fallback = null;
         for (var value : values) {
-            String candidate = value.asString();
-            if (!ImageUploadService.CATEGORIES.contains(candidate)
-                || candidate.equals("family")
-                || candidate.equals("friends")) {
+            if (!value.isString()) {
                 continue;
             }
-            if (!candidate.equals("everyday")) {
+            String candidate = value.asString().strip();
+            if (!candidate.isEmpty() && candidate.codePointCount(0, candidate.length()) <= 32) {
                 return candidate;
             }
-            fallback = candidate;
         }
-        return fallback;
+        return null;
     }
 }

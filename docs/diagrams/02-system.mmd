@@ -1,0 +1,31 @@
+%% Container-level system view; expands Memory Palace from 01-system-context.mmd.
+%% CLI and web modes share Java service code; CLI does not call the web API.
+%%{init: {"theme":"base","themeVariables":{"background":"#ffffff","primaryColor":"#fff1f2","primaryTextColor":"#7f1d1d","primaryBorderColor":"#dc2626","secondaryColor":"#ffffff","tertiaryColor":"#fee2e2","lineColor":"#dc2626","textColor":"#7f1d1d"}}}%%
+flowchart TB
+    owner["Account holder"]
+    operator["Local CLI user"]
+
+    subgraph palace["Memory Palace - system boundary"]
+        web["React browser application<br/>Login, photo library and 3D Palace"]
+        api["Spring Boot web backend<br/>Session authentication and CSRF<br/>Upload services and optional analysis worker"]
+        cli["Java CLI - alternate execution mode<br/>Account authentication and shared services<br/>Batch uploads and explicit analysis commands"]
+        database[("MySQL<br/>Users, uploads, categories,<br/>analysis jobs and full result JSON")]
+        images[("Private local image storage<br/>Originals and thumbnails")]
+        python["Python FastAPI service<br/>Validation and metadata extraction<br/>Faster R-CNN person detection<br/>Qwen scene and person descriptions"]
+        weights[("Cached model weights<br/>Loaded locally for GPU inference")]
+
+        web -->|"HTTP /api requests<br/>Session cookie and CSRF for mutations"| api
+        api -->|"JSON responses and image content"| web
+        api -->|"JPA reads and writes<br/>Persists and claims analysis jobs"| database
+        cli -->|"Shared JPA services<br/>Persists and claims analysis jobs"| database
+        api -->|"Saves and reads image bytes"| images
+        cli -->|"Saves, reads and exports image bytes"| images
+        api -->|"Worker sends original bytes<br/>POST /v1/analyze"| python
+        cli -->|"Command sends original bytes<br/>POST /v1/analyze"| python
+        python -->|"JSON response to original request"| api
+        python -->|"JSON response to original request"| cli
+        python -->|"Loads model weights"| weights
+    end
+
+    owner -->|"Uses browser"| web
+    operator -->|"Runs local commands"| cli

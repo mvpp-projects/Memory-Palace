@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 from .schemas import Context, PersonAttributes
 
-PROMPT_VERSION = "2"
+PROMPT_VERSION = "3"
 
 
 def parse_output(raw, schema):
@@ -57,6 +57,8 @@ class QwenVision:
             "Describe only visible evidence. People entries are observations, not reliable counts. "
             "Summarize at most 5 people; do not enumerate a crowd. Use at most 15 unique objects, "
             "5 activities, 5 categories and 5 uncertainties. Never repeat an array item. "
+            "Suggest concise, descriptive free-form categories based on visible content, most relevant first. "
+            "You are not limited to a predefined category list. Each category must be at most 32 characters. "
             "Categories are suggestions. Do not guess capture date or geographic coordinates.")
 
     def describe_person(self, image, source_size=None):

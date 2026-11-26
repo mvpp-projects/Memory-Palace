@@ -42,7 +42,7 @@ def test_phone_details_from_real_exif(tmp_path):
     assert result.metadata.software == "Camera software 1.0"
     assert result.metadata.lens_make == "Example lens maker"
     assert result.metadata.lens_model == "Wide camera"
-    assert result.schema_version == "1.3"
+    assert result.schema_version == "1.4"
 
 
 def test_capture_time_offset_and_subseconds():
@@ -110,10 +110,26 @@ def context_data():
                 visible_text=[], people=[], suggested_categories=[], uncertainties=[])
 
 
-def test_context_validation_rejects_invented_fields_and_relationship_categories():
+def test_context_validation_accepts_free_form_categories():
     data = context_data()
     assert isinstance(parse_context("```json\n" + json.dumps(data) + "\n```"), Context)
-    data["suggested_categories"] = ["family"]
+    data["suggested_categories"] = ["  street photography  ", "graduation ceremony", "family"]
+    assert parse_context(json.dumps(data)).suggested_categories == [
+        "street photography", "graduation ceremony", "family"]
+    assert "enum" not in Context.model_json_schema()["properties"]["suggested_categories"]["items"]
+
+
+@pytest.mark.parametrize("category", ["", "   ", "x" * 33, 123])
+def test_context_validation_rejects_invalid_category_labels(category):
+    data = context_data()
+    data["suggested_categories"] = [category]
+    with pytest.raises(ValueError):
+        parse_context(json.dumps(data))
+
+
+def test_context_validation_rejects_invented_fields_and_incomplete_output():
+    data = context_data()
+    data["invented"] = True
     with pytest.raises(ValueError):
         parse_context(json.dumps(data))
     with pytest.raises(ValueError):

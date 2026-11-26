@@ -1,0 +1,57 @@
+%% Logical level-1 DFD of Memory Palace. Arrows carry data, not execution order.
+%% Rectangles: external actors. Rounded nodes: processes. Cylinders: stores.
+%% D1 and D2 are tables in the same MySQL database; D4 is web server session state.
+%%{init: {"theme":"base","themeVariables":{"background":"#ffffff","primaryColor":"#fff1f2","primaryTextColor":"#7f1d1d","primaryBorderColor":"#dc2626","secondaryColor":"#ffffff","tertiaryColor":"#fee2e2","lineColor":"#dc2626","textColor":"#7f1d1d"}}}%%
+flowchart TB
+    browser["E1: Web account holder"]
+    cli["E2: Local CLI user"]
+
+    subgraph palace["Memory Palace - logical data processing"]
+        auth("1.0 Authenticate and manage accounts<br/>Web authentication and CLI credential check")
+        upload("2.0 Validate and store uploads<br/>Ownership, image validation and thumbnails")
+        analyze("3.0 Coordinate analysis<br/>Claims, retries and result validation")
+        python("4.0 Analyze image in Python<br/>Metadata, detection and Qwen descriptions")
+        library("5.0 Retrieve and manage library<br/>Ownership checks, exports and soft deletion")
+
+        accounts[("D1: Users<br/>Email, password hash and profile")]
+        records[("D2: Image uploads<br/>Ownership, storage keys, categories,<br/>job state and analysis JSON")]
+        images[("D3: Private image files<br/>Originals and thumbnails")]
+        sessions[("D4: Web session state<br/>Authentication and CSRF token")]
+        models[("D5: Cached model weights")]
+    end
+
+    browser -->|"Registration details or login credentials"| auth
+    cli -->|"Existing account credentials"| auth
+    auth -->|"Account profile, session cookie and CSRF token"| browser
+    auth -->|"Authenticated account or error"| cli
+    auth -->|"New account with BCrypt password hash"| accounts
+    accounts -->|"Stored password hash and profile"| auth
+    auth -->|"Authentication context and CSRF state"| sessions
+    sessions -->|"Existing authentication context"| auth
+
+    browser -->|"Image bytes, metadata, category, session and CSRF"| upload
+    cli -->|"Image bytes, metadata, category and authenticated account"| upload
+    sessions -->|"Web authentication and CSRF state"| upload
+    accounts -->|"Owner account"| upload
+    upload -->|"Pending or ready record and queued job fields"| records
+    upload -->|"Original bytes and generated thumbnail"| images
+    upload -->|"Upload ID, status, URLs or error"| browser
+    upload -->|"Upload ID and save outcome"| cli
+
+    records -->|"Eligible job, storage key and claim state"| analyze
+    images -->|"Original image bytes"| analyze
+    analyze -->|"Image bytes and requested analysis options"| python
+    models -->|"Detector and vision model weights"| python
+    python -->|"JSON response: hash, stages, descriptions and categories"| analyze
+    analyze -->|"Lease, attempts, result JSON, category and status"| records
+    cli -->|"Upload ID for explicit analysis"| analyze
+    analyze -->|"Analysis command outcome"| cli
+
+    browser -->|"Library, image or deletion request and session data"| library
+    cli -->|"List, analysis, export, delete or retry request"| library
+    sessions -->|"Web authentication and CSRF state"| library
+    records -->|"Owned upload metadata and stored analysis"| library
+    images -->|"Original or thumbnail bytes"| library
+    library -->|"Soft-delete state or reset analysis job"| records
+    library -->|"Library metadata, images and operation outcome"| browser
+    library -->|"Metadata, analysis JSON, exported bytes and outcome"| cli

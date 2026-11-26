@@ -1,6 +1,6 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 
 class Contract(BaseModel):
@@ -39,7 +39,7 @@ class PersonObservation(Contract):
     position: str | None
 
 
-Category = Literal["everyday", "travel", "nature", "celebrations", "food", "pets", "city", "adventure", "art", "work", "quiet"]
+Category = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)]
 
 
 class Context(Contract):
@@ -112,7 +112,7 @@ class PersonDetection(Contract):
 
 
 class Analysis(Contract):
-    schema_version: str = "1.3"
+    schema_version: str = "1.4"
     pipeline_version: str = "0.1.0"
     image_sha256: str
     status: Literal["complete", "partial", "failed"]
