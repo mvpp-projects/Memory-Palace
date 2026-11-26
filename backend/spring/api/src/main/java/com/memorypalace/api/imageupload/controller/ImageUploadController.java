@@ -1,4 +1,7 @@
-package com.memorypalace.api.upload;
+package com.memorypalace.api.imageupload.controller;
+import com.memorypalace.api.imageupload.component.ImageStorage;
+import com.memorypalace.api.imageupload.entity.ImageUpload;
+import com.memorypalace.api.imageupload.service.ImageUploadService;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;

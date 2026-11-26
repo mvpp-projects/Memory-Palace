@@ -1,4 +1,6 @@
-package com.memorypalace.api.upload;
+package com.memorypalace.api.imageupload.component;
+
+import com.memorypalace.api.imageupload.service.ImageUploadService;
 
 import java.net.URI;
 import java.net.http.HttpClient;

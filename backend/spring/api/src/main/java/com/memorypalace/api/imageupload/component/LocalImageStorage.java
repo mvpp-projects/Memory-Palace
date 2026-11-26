@@ -1,4 +1,4 @@
-package com.memorypalace.api.upload;
+package com.memorypalace.api.imageupload.component;
 
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;

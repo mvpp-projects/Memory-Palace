@@ -1,4 +1,7 @@
-package com.memorypalace.api.upload;
+package com.memorypalace.api.imageupload.component;
+
+import com.memorypalace.api.imageupload.service.ImageAnalysisJobs;
+import com.memorypalace.api.imageupload.service.ImageAnalysisProcessor;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.*;

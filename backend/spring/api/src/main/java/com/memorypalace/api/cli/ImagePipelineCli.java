@@ -1,10 +1,10 @@
 package com.memorypalace.api.cli;
 
-import com.memorypalace.api.upload.ImageAnalysisJobs;
-import com.memorypalace.api.upload.ImageAnalysisProcessor;
-import com.memorypalace.api.upload.ImageUploadService;
-import com.memorypalace.api.upload.LocalImageStorage;
-import com.memorypalace.api.upload.PythonImageAnalyzer;
+import com.memorypalace.api.imageupload.service.ImageAnalysisJobs;
+import com.memorypalace.api.imageupload.service.ImageAnalysisProcessor;
+import com.memorypalace.api.imageupload.service.ImageUploadService;
+import com.memorypalace.api.imageupload.component.LocalImageStorage;
+import com.memorypalace.api.imageupload.component.PythonImageAnalyzer;
 import java.io.BufferedReader;
 import java.io.Console;
 import java.io.File;

@@ -1,4 +1,6 @@
-package com.memorypalace.api.upload;
+package com.memorypalace.api.imageupload.service;
+import com.memorypalace.api.imageupload.entity.ImageUpload;
+import com.memorypalace.api.imageupload.repository.ImageUploadRepository;
 
 import java.time.Instant;
 import java.util.UUID;

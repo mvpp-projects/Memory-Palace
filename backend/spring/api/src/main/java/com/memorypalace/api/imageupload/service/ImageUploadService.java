@@ -1,4 +1,8 @@
-package com.memorypalace.api.upload;
+package com.memorypalace.api.imageupload.service;
+import com.memorypalace.api.imageupload.component.ImageStorage;
+import com.memorypalace.api.imageupload.component.LocalImageStorage;
+import com.memorypalace.api.imageupload.entity.ImageUpload;
+import com.memorypalace.api.imageupload.repository.ImageUploadRepository;
 
 import java.io.IOException;
 import java.time.Instant;
@@ -18,7 +22,7 @@ import com.memorypalace.api.user.repository.UserAccountRepository;
 @Service
 @Transactional
 public class ImageUploadService {
-    static final Set<String> CATEGORIES = Set.of("everyday", "travel", "family", "friends", "nature", "celebrations", "food", "pets", "city", "adventure", "art", "work", "quiet");
+    public static final Set<String> CATEGORIES = Set.of("everyday", "travel", "family", "friends", "nature", "celebrations", "food", "pets", "city", "adventure", "art", "work", "quiet");
     private final ImageUploadRepository uploads;
     private final UserAccountRepository users;
     private final ImageStorage storage;
@@ -95,5 +99,5 @@ public class ImageUploadService {
         u.analysisStatus = "queued"; u.analysisAttempts = 0; u.analysisAvailableAt = Instant.now();
         u.analysisError = null; u.analysisToken = null;
     }
-    static ResponseStatusException missing() { return new ResponseStatusException(HttpStatus.NOT_FOUND, "Image not found"); }
+    public static ResponseStatusException missing() { return new ResponseStatusException(HttpStatus.NOT_FOUND, "Image not found"); }
 }

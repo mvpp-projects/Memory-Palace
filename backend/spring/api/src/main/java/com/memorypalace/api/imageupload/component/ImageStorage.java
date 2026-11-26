@@ -1,4 +1,4 @@
-package com.memorypalace.api.upload;
+package com.memorypalace.api.imageupload.component;
 
 import java.io.IOException;
 import org.springframework.core.io.Resource;

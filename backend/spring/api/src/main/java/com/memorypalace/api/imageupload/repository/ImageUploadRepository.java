@@ -1,4 +1,5 @@
-package com.memorypalace.api.upload;
+package com.memorypalace.api.imageupload.repository;
+import com.memorypalace.api.imageupload.entity.ImageUpload;
 
 import jakarta.persistence.LockModeType;
 import java.util.List;

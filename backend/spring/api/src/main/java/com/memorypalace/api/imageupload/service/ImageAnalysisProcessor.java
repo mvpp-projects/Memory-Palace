@@ -1,4 +1,5 @@
-package com.memorypalace.api.upload;
+package com.memorypalace.api.imageupload.service;
+import com.memorypalace.api.imageupload.component.PythonImageAnalyzer;
 
 import org.springframework.stereotype.Service;
 
