@@ -1,16 +1,19 @@
 package com.memorypalace.api.upload;
 
-import com.memorypalace.api.user.repository.UserAccountRepository;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.*;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+
+import com.memorypalace.api.user.repository.UserAccountRepository;
 
 @Service
 @Transactional
@@ -86,7 +89,7 @@ public class ImageUploadService {
             u.analysisJson == null ? null : new tools.jackson.databind.ObjectMapper().readTree(u.analysisJson));
     }
     public void retryAnalysis(String email, String id) {
-        var u = uploads.lockOwned(id, email).orElseThrow(ImageUploadService::missing);
+        var u = uploads.lockOwned(id, email).orElseThrow();
         if (!u.status.equals("ready")) throw missing();
         if (u.analysisStatus.equals("running") || u.analysisStatus.equals("queued")) return;
         u.analysisStatus = "queued"; u.analysisAttempts = 0; u.analysisAvailableAt = Instant.now();
