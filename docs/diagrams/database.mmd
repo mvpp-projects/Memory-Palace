@@ -1,0 +1,33 @@
+%% Active source mappings, not a live database inspection. Legacy tables omitted.
+%% Image bytes are stored on disk; category IDs are strings, not foreign keys.
+%%{init: {"theme":"base","themeVariables":{"background":"#ffffff","primaryColor":"#fff1f2","primaryTextColor":"#7f1d1d","primaryBorderColor":"#dc2626","secondaryColor":"#ffffff","tertiaryColor":"#fee2e2","lineColor":"#dc2626","textColor":"#7f1d1d"}}}%%
+erDiagram
+    users ||--o{ image_uploads : owns
+    users {
+        BIGINT id PK
+        VARCHAR email UK
+        VARCHAR password_hash
+        VARCHAR display_name
+        DATETIME created_at
+        DATETIME updated_at
+    }
+    image_uploads {
+        VARCHAR id PK "UUID"
+        BIGINT owner_id FK
+        VARCHAR filename
+        VARCHAR media_type
+        BIGINT size_bytes
+        VARCHAR category_id
+        VARCHAR status "pending, ready, deleted"
+        VARCHAR storage_key "Nullable disk reference"
+        DATETIME created_at
+        DATETIME expires_at
+        BOOLEAN auto_category
+        VARCHAR analysis_status "not_requested, queued, running, complete, failed"
+        INT analysis_attempts
+        DATETIME analysis_available_at "Retry time or lease expiry"
+        VARCHAR analysis_token "Claim token"
+        VARCHAR analysis_error
+        LONGTEXT analysis_json "Full Python response"
+        VARCHAR suggested_category_id
+    }
