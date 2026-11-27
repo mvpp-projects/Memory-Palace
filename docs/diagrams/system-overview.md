@@ -2,21 +2,35 @@
 
 ## 1. System context
 
-The complete Memory Palace application is the system in scope. The browser and CLI users are roles that may be performed by the same person. Python analysis is part of this system, not an external AI provider.
+The GUI and CLI flows are documented independently below. They can be performed by the same person, and Python analysis is part of Memory Palace rather than an external AI provider.
+
+### GUI flow
 
 ```mermaid
-%% Context view: the entire application, including local Python analysis, is one system.
-%% Actors are roles and may be the same person. No external runtime API is required.
+%% GUI system-context view: the web application flow is shown independently from the CLI.
+%% Local Python analysis remains inside Memory Palace; no external runtime AI provider is shown.
 %%{init: {"theme":"base","themeVariables":{"background":"#ffffff","primaryColor":"#fff1f2","primaryTextColor":"#7f1d1d","primaryBorderColor":"#dc2626","secondaryColor":"#ffffff","tertiaryColor":"#fee2e2","lineColor":"#dc2626","textColor":"#7f1d1d"}}}%%
 flowchart LR
-    owner["Account holder<br/>Person using the web application"]
-    palace["Memory Palace<br/>Software system<br/>Stores photos, presents a 3D library,<br/>and analyzes images with local AI"]
-    operator["Local CLI user<br/>Person with an account and local backend access"]
+    owner["Web account holder<br/>Person using the browser application"]
+    palace["Memory Palace<br/>Web application flow<br/>Stores photos, presents a 3D library,<br/>and analyzes images with local AI"]
 
     owner -->|"Registers, signs in, uploads and browses photos"| palace
-    palace -->|"Displays the photo library and stored images"| owner
-    operator -->|"Signs in, batch uploads and runs image analysis"| palace
-    palace -->|"Returns analysis, category suggestions and exports"| operator
+    palace -->|"Displays the photo library, stored images<br/>and analysis results"| owner
+
+```
+
+### CLI flow
+
+```mermaid
+%% CLI system-context view: the local command-line flow is shown independently from the GUI.
+%% Local Python analysis remains inside Memory Palace; no external runtime AI provider is shown.
+%%{init: {"theme":"base","themeVariables":{"background":"#ffffff","primaryColor":"#fff1f2","primaryTextColor":"#7f1d1d","primaryBorderColor":"#dc2626","secondaryColor":"#ffffff","tertiaryColor":"#fee2e2","lineColor":"#dc2626","textColor":"#7f1d1d"}}}%%
+flowchart LR
+    operator["Local CLI user<br/>Person with an account and local backend access"]
+    palace["Memory Palace<br/>CLI application flow<br/>Stores photos and analyzes images with local AI"]
+
+    operator -->|"Signs in, batch uploads, manages images<br/>and runs image analysis"| palace
+    palace -->|"Returns upload outcomes, library data,<br/>analysis, category suggestions and exports"| operator
 
 ```
 
@@ -25,7 +39,7 @@ flowchart LR
 This container-level view expands the system boundary into applications and data stores. The CLI and web backend are alternate modes of the same Java application and share service code.
 
 ```mermaid
-%% Container-level system view; expands Memory Palace from 01-system-context.mmd.
+%% Container-level system view; expands the GUI and CLI context views.
 %% CLI and web modes share Java service code; CLI does not call the web API.
 %%{init: {"theme":"base","themeVariables":{"background":"#ffffff","primaryColor":"#fff1f2","primaryTextColor":"#7f1d1d","primaryBorderColor":"#dc2626","secondaryColor":"#ffffff","tertiaryColor":"#fee2e2","lineColor":"#dc2626","textColor":"#7f1d1d"}}}%%
 flowchart TB
@@ -61,7 +75,7 @@ flowchart TB
 
 Analysis runs in the optional Java background worker or through explicit CLI commands. Python returns JSON on the original HTTP request; there is no callback. Java persists the results. Model weights are cached locally before runtime. Semantic search is planned and is not shown as implemented.
 
-Editable sources: [context](01-system-context.mmd), [system](02-system.mmd). These are simplified C4-style views based on the repository. Reviewed manually; not renderer-validated.
+Editable sources: [GUI context](01a-gui-system-context.mmd), [CLI context](01b-cli-system-context.mmd), [system](02-system.mmd). These are simplified C4-style views based on the repository. Reviewed manually; not renderer-validated.
 
 ## 3. Components diagram
 

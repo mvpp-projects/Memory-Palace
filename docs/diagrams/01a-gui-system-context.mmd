@@ -1,0 +1,9 @@
+%% GUI system-context view: the web application flow is shown independently from the CLI.
+%% Local Python analysis remains inside Memory Palace; no external runtime AI provider is shown.
+%%{init: {"theme":"base","themeVariables":{"background":"#ffffff","primaryColor":"#fff1f2","primaryTextColor":"#7f1d1d","primaryBorderColor":"#dc2626","secondaryColor":"#ffffff","tertiaryColor":"#fee2e2","lineColor":"#dc2626","textColor":"#7f1d1d"}}}%%
+flowchart LR
+    owner["Web account holder<br/>Person using the browser application"]
+    palace["Memory Palace<br/>Web application flow<br/>Stores photos, presents a 3D library,<br/>and analyzes images with local AI"]
+
+    owner -->|"Registers, signs in, uploads and browses photos"| palace
+    palace -->|"Displays the photo library, stored images<br/>and analysis results"| owner
