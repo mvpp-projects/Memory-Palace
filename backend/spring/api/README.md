@@ -51,9 +51,9 @@ The same executable JAR supports a non-web CLI. It directly calls Spring service
 
 ### CLI signup and command syntax
 
-Run `java -jar .\target\api-0.0.1-SNAPSHOT.jar cli signup [EMAIL]` to create an account. Omit `[EMAIL]` to be prompted. Signup asks for a display name, password, and password confirmation, applies web registration validation and BCrypt hashing, then opens the logged-in menu automatically. Existing emails are rejected. MySQL must be running and configured.
+Run `java -jar .\target\api-0.0.1-SNAPSHOT.jar cli signup` to create an account. Signup prompts for an email, display name, password, and password confirmation, applies web registration validation and BCrypt hashing, then opens the logged-in menu automatically. Existing emails are rejected. MySQL must be running and configured.
 
-Only `cli login [EMAIL]`, `cli signup [EMAIL]`, and `cli help` are supported. After login or signup, use the numbered menu. For single uploads (1) and batch uploads (9), the analysis prompt accepts Enter to analyze immediately or `--defer` to save and queue for later. No image-operation commands are accepted on the command line or at the menu prompt.
+Only `cli login`, `cli signup`, and `cli help` are supported. Login and signup always prompt for email; extra command-line arguments are rejected. After login or signup, use the numbered menu. For single uploads (1) and batch uploads (9), the analysis prompt accepts Enter to analyze immediately or `--defer` to save and queue for later. No image-operation commands are accepted on the command line or at the menu prompt.
 
 ### First-run walkthrough
 

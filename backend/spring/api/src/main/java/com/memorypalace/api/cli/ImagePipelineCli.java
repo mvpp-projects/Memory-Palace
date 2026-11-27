@@ -34,19 +34,19 @@ import tools.jackson.databind.ObjectMapper;
 public final class ImagePipelineCli {
     public static final String HELP = """
         Usage:
-          java -jar target/api-0.0.1-SNAPSHOT.jar cli <command> [options]
+          java -jar target/api-0.0.1-SNAPSHOT.jar cli <command>
 
         Commands:
-          signup [EMAIL]
+          signup
               Create an account and start a logged-in interactive session.
-          login [EMAIL]
+          login
               Start an interactive session; enter logout, exit, or 0 to quit.
           help
               Show this help.
 
         Requirements:
           MySQL must be configured. Analysis requires the local Python API.
-          Email (if omitted) and password are prompted for at login.
+          Email and password are always prompted for at login.
           Signup also prompts for a display name and password confirmation.
           Passwords are never accepted as command-line arguments.
           Without a Java console, password input is visible while typing.
@@ -90,13 +90,10 @@ public final class ImagePipelineCli {
         if (args.length == 0 || !Set.of("signup", "login", "help").contains(args[0])) {
             throw new IllegalArgumentException("Choose login, signup, or help");
         }
-        if (args.length > (args[0].equals("help") ? 1 : 2)) {
+        if (args.length > 1) {
             throw new IllegalArgumentException("Too many arguments for " + args[0]);
         }
-        if (args.length == 2 && (args[1].isBlank() || args[1].startsWith("--"))) {
-            throw new IllegalArgumentException("Provide an email or omit it to be prompted");
-        }
-        return new Options(args[0], args.length == 2 ? Map.of("email", args[1]) : Map.of());
+        return new Options(args[0], Map.of());
     }
     public static int run(String[] args) {
         if (args.length == 0) {
@@ -128,10 +125,7 @@ public final class ImagePipelineCli {
         ));
 
         try (var context = app.run()) {
-            String email = options.values().get("email");
-            if (email == null) {
-                email = console.readLine("Email: ");
-            }
+            String email = console.readLine("Email: ");
             var login = context.getBean(CliLogin.class);
             String owner;
             if (options.command().equals("signup")) {
