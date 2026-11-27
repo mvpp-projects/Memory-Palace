@@ -15,9 +15,6 @@ import java.io.PrintStream;
 import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import javax.imageio.ImageIO;
@@ -40,35 +37,27 @@ public final class ImagePipelineCli {
           java -jar target/api-0.0.1-SNAPSHOT.jar cli <command> [options]
 
         Commands:
-          login [--email=EMAIL]
+          signup [EMAIL]
+              Create an account and start a logged-in interactive session.
+          login [EMAIL]
               Start an interactive session; enter logout, exit, or 0 to quit.
-          analyze --image=PATH --owner=EMAIL [--category=CATEGORY] [--defer]
-              Upload an image and analyze it. The category defaults to auto.
-          process --id=UPLOAD_ID --owner=EMAIL
-              Retry or process analysis for an uploaded image.
-          status --id=UPLOAD_ID --owner=EMAIL
-              Show the saved analysis result for an uploaded image.
-
-        Options:
-          --email=EMAIL       Account email for login.
-          --owner=EMAIL       Existing account that owns the upload.
-          --image=PATH        Local JPEG or PNG image to upload.
-          --category=VALUE    Category to save; defaults to auto.
-          --defer             Save and queue analysis without calling Python now.
-          --id=UPLOAD_ID      ID of an existing upload.
+          help
+              Show this help.
 
         Requirements:
-          MySQL must be configured and the owner account must already exist.
-          Analysis requires the local Python image-pipeline API.
-          Passwords are prompted for, never accepted as command-line arguments.
+          MySQL must be configured. Analysis requires the local Python API.
+          Email (if omitted) and password are prompted for at login.
+          Signup also prompts for a display name and password confirmation.
+          Passwords are never accepted as command-line arguments.
           Without a Java console, password input is visible while typing.
-          Direct commands also prompt for login; omit --owner inside a login session.
+          After login, use the numbered menu for all image operations.
+          Single and batch uploads prompt for --defer to queue analysis for later.
           This CLI calls backend services directly and does not start the web server.
 
         Output and exit codes:
           JSON results are written to stdout; diagnostics are written to stderr.
-          0  Command succeeded, status was displayed, or analysis was deferred.
-          1  Runtime failure or analysis did not complete.
+          0  Help displayed or session ended.
+          1  Login, signup, or runtime failure.
           2  Invalid command or arguments.
         """;
 
@@ -91,50 +80,26 @@ public final class ImagePipelineCli {
         public String required(String key) {
             String value = values.get(key);
             if (value == null || value.isBlank()) {
-                throw new IllegalArgumentException("Missing --" + key);
+                throw new IllegalArgumentException("Missing " + key);
             }
             return value;
         }
     }
 
     public static Options parse(String[] args) {
-        if (args.length == 0 || !Set.of("login", "analyze", "process", "status").contains(args[0])) {
-            throw new IllegalArgumentException("Choose login, analyze, process, or status");
+        if (args.length == 0 || !Set.of("signup", "login", "help").contains(args[0])) {
+            throw new IllegalArgumentException("Choose login, signup, or help");
         }
-
-        var values = new HashMap<String, String>();
-        Set<String> allowed = switch (args[0]) {
-            case "login" -> Set.of("email");
-            case "analyze" -> Set.of("image", "owner", "category", "defer");
-            default -> Set.of("id", "owner");
-        };
-
-        for (int i = 1; i < args.length; i++) {
-            String[] pair = args[i].split("=", 2);
-            if (!pair[0].startsWith("--")) {
-                throw new IllegalArgumentException("Use --name=value options");
-            }
-
-            String key = pair[0].substring(2);
-            boolean flag = key.equals("defer");
-            if (!allowed.contains(key)
-                || values.containsKey(key)
-                || (flag ? pair.length != 1 : pair.length != 2)) {
-                throw new IllegalArgumentException("Invalid or repeated option: " + pair[0]);
-            }
-
-            values.put(key, pair.length == 2 ? pair[1] : "true");
+        if (args.length > (args[0].equals("help") ? 1 : 2)) {
+            throw new IllegalArgumentException("Too many arguments for " + args[0]);
         }
-
-        var options = new Options(args[0], values);
-        if (!args[0].equals("login")) {
-            options.required("owner");
-            options.required(args[0].equals("analyze") ? "image" : "id");
+        if (args.length == 2 && (args[1].isBlank() || args[1].startsWith("--"))) {
+            throw new IllegalArgumentException("Provide an email or omit it to be prompted");
         }
-        return options;
+        return new Options(args[0], args.length == 2 ? Map.of("email", args[1]) : Map.of());
     }
     public static int run(String[] args) {
-        if (args.length == 0 || args[0].equals("--help")) {
+        if (args.length == 0) {
             System.out.print(HELP);
             return 0;
         }
@@ -148,6 +113,11 @@ public final class ImagePipelineCli {
             return 2;
         }
 
+        if (options.command().equals("help")) {
+            System.out.print(HELP);
+            return 0;
+        }
+
         var console = new CliInput(System.console(), new InputStreamReader(System.in), System.err);
         var app = new SpringApplication(CliConfiguration.class);
         app.setWebApplicationType(WebApplicationType.NONE);
@@ -158,17 +128,24 @@ public final class ImagePipelineCli {
         ));
 
         try (var context = app.run()) {
-            String email = options.command().equals("login")
-                ? options.values().get("email")
-                : options.required("owner");
+            String email = options.values().get("email");
             if (email == null) {
                 email = console.readLine("Email: ");
             }
-
-            String owner = context.getBean(CliLogin.class)
-                .authenticate(email, console.readPassword("Password: "));
-            if (!options.command().equals("login")) {
-                return execute(options, owner, context);
+            var login = context.getBean(CliLogin.class);
+            String owner;
+            if (options.command().equals("signup")) {
+                String displayName = console.readLine("Display name: ");
+                char[] password = console.readPassword("Password: ");
+                try {
+                    owner = login.signup(email, displayName, password,
+                            console.readPassword("Confirm password: "));
+                } finally {
+                    if (password != null) java.util.Arrays.fill(password, '\0');
+                }
+                console.printf("Account created.%n");
+            } else {
+                owner = login.authenticate(email, console.readPassword("Password: "));
             }
 
             console.printf("Logged in as %s.%n", owner);
@@ -202,18 +179,7 @@ public final class ImagePipelineCli {
                         continue;
                     }
 
-                    var tokens = new ArrayList<>(splitCommand(line));
-                    if (tokens.isEmpty() || tokens.getFirst().equals("login")) {
-                        throw new IllegalArgumentException("Log out before switching accounts");
-                    }
-                    if (tokens.stream().anyMatch(t -> t.startsWith("--owner"))) {
-                        throw new IllegalArgumentException(
-                            "Commands use the logged-in account; omit --owner"
-                        );
-                    }
-
-                    tokens.add("--owner=" + owner);
-                    execute(parse(tokens.toArray(String[]::new)), owner, context);
+                    console.printf("Choose a menu number, menu, help, or logout.%n");
                 } catch (Exception e) {
                     console.printf("Command failed: %s%n", e.getMessage());
                 }
@@ -259,40 +225,6 @@ public final class ImagePipelineCli {
             output.printf(format, args);
             output.flush();
         }
-    }
-
-    static List<String> splitCommand(String line) {
-        var tokens = new ArrayList<String>();
-        var word = new StringBuilder();
-        char quote = 0;
-
-        for (char c : line.toCharArray()) {
-            if (quote != 0) {
-                if (c == quote) {
-                    quote = 0;
-                } else {
-                    word.append(c);
-                }
-            } else if (c == '\'' || c == '"') {
-                quote = c;
-            } else if (Character.isWhitespace(c)) {
-                if (!word.isEmpty()) {
-                    tokens.add(word.toString());
-                    word.setLength(0);
-                }
-            } else {
-                word.append(c);
-            }
-        }
-
-        if (quote != 0) {
-            throw new IllegalArgumentException("Unclosed quote");
-        }
-        if (!word.isEmpty()) {
-            tokens.add(word.toString());
-        }
-
-        return tokens;
     }
 
     static int execute(

@@ -48,7 +48,7 @@ final class CliMenu {
               9  Batch upload a folder (3 workers, live progress)
               0  Logout and exit
             ------------------------------------------------------------
-            Enter a number, type 'menu', or use analyze/process/status.
+            Enter a number, or type 'menu', 'help', or 'logout'.
             Commands call backend services directly; no HTTP server is needed.
             """);
     }
@@ -75,8 +75,14 @@ final class CliMenu {
         if (category.isBlank()) {
             category = "auto";
         }
+        var values = new java.util.HashMap<String, String>();
+        values.put("image", path);
+        values.put("category", category);
+        if (deferAnalysis()) {
+            values.put("defer", "true");
+        }
         ImagePipelineCli.execute(
-                new ImagePipelineCli.Options("analyze", Map.of("image", path, "category", category)),
+                new ImagePipelineCli.Options("analyze", values),
                 owner,
                 context,
                 false);
@@ -160,6 +166,7 @@ final class CliMenu {
             return;
         }
 
+        boolean defer = deferAnalysis();
         io.printf("Found %d images. Uploading as %s with 3 platform threads; category=auto.%n", paths.size(), owner);
         BatchImageUploader.Summary summary;
         try {
@@ -178,7 +185,7 @@ final class CliMenu {
         if (summary.succeeded() == 0) {
             return;
         }
-        if (ask("Run queued analysis sequentially now? [Y/n]: ").equalsIgnoreCase("n")) {
+        if (defer) {
             io.printf("Analysis remains queued. Use menu 4 or an enabled Spring web worker to process it.%n");
             return;
         }
@@ -216,6 +223,15 @@ final class CliMenu {
                     result.analysisStatus());
         } catch (Exception e) {
             io.printf("Analysis could not finish for %s: %s%n", item.uploadId(), e.getMessage());
+        }
+    }
+
+    private boolean deferAnalysis() throws IOException {
+        while (true) {
+            String option = ask("Analysis [Enter to run now, --defer to queue for later]: ");
+            if (option.isEmpty()) return false;
+            if (option.equals("--defer")) return true;
+            io.printf("Press Enter or type --defer.%n");
         }
     }
 

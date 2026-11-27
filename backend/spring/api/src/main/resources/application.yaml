@@ -4,7 +4,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/memory_palace}
     username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:parth2007@}
+    password: ${DB_PASSWORD:1234}
   servlet:
     multipart:
       max-file-size: 20MB

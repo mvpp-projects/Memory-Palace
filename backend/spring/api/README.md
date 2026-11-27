@@ -49,25 +49,31 @@ Submit `categoryId: "auto"` to opt into automatic placement. The initial categor
 
 The same executable JAR supports a non-web CLI. It directly calls Spring services, without starting Tomcat or requiring the frontend. MySQL and Python remain required dependencies; Python inference is not embedded in Java. CLI commands verify the existing account's BCrypt password before accessing images. Database credentials are still required to run this local tool.
 
+### CLI signup and command syntax
+
+Run `java -jar .\target\api-0.0.1-SNAPSHOT.jar cli signup [EMAIL]` to create an account. Omit `[EMAIL]` to be prompted. Signup asks for a display name, password, and password confirmation, applies web registration validation and BCrypt hashing, then opens the logged-in menu automatically. Existing emails are rejected. MySQL must be running and configured.
+
+Only `cli login [EMAIL]`, `cli signup [EMAIL]`, and `cli help` are supported. After login or signup, use the numbered menu. For single uploads (1) and batch uploads (9), the analysis prompt accepts Enter to analyze immediately or `--defer` to save and queue for later. No image-operation commands are accepted on the command line or at the menu prompt.
+
 ### First-run walkthrough
 
 #### Native Java multithreading demo: batch upload
 
-After `cli login`, choose **12 â€” Batch upload folder** and enter a directory containing JPEG/PNG files. Only immediate files are scanned, not subfolders or symbolic links. Three named platform threads (`upload-worker-1` through `upload-worker-3`) validate/store different images concurrently. Every successful upload prints its upload ID; failures are isolated and progress reports finished/saved/failed counts. Files are checked by content during upload, so an invalid `.jpg` is reported as a failure. All batch uploads use `auto` categorisation.
+After `cli login`, choose **9 - Batch upload folder** and enter a directory containing JPEG/PNG files. Only immediate files are scanned, not subfolders or symbolic links. Three named platform threads (`upload-worker-1` through `upload-worker-3`) validate/store different images concurrently. Every successful upload prints its upload ID; failures are isolated and progress reports finished/saved/failed counts. Files are checked by content during upload, so an invalid `.jpg` is reported as a failure. All batch uploads use `auto` categorisation.
 
 Implementation: `BatchImageUploader` uses `Executors.newFixedThreadPool(3)`, `Future` results, `AtomicInteger` work/progress counters, a `ConcurrentLinkedQueue` for results, and synchronized progress output. Only three worker tasks are submitted, and each takes the next image; the executor task queue does not grow with the number of images. Each worker calls Spring's proxied upload service with the authenticated account, obtaining its own transaction. The pool shuts down after the batch. No Python inference is performed inside the upload pool.
 
-After uploads finish, the CLI asks whether to run analysis sequentially (default yes). The analysis phase displays saved categories and status for each upload, retaining failed jobs for retry. Choose `n` to leave them queued, then use menu 4 or the enabled Spring web worker. CLI mode itself has no background scheduler. Python must be running for analysis, but is not needed to upload/queue. Upload completion means bytes/database records are saved, not that categorisation is finished. Re-running the folder creates new uploads; no cross-upload deduplication is performed.
+Before uploading, the analysis prompt accepts Enter to run analysis sequentially after upload or `--defer` to queue it for later. The analysis phase displays saved categories and status for each upload, retaining failed jobs for retry. Choose `--defer` to leave them queued, then use menu 4 or the enabled Spring web worker. CLI mode itself has no background scheduler. Python must be running for analysis, but is not needed to upload/queue. Upload completion means bytes/database records are saved, not that categorisation is finished. Re-running the folder creates new uploads; no cross-upload deduplication is performed.
 
 For a demonstration, use a folder with several images; include an invalid JPEG-named file to demonstrate isolated failure. Worker output order is intentionally nondeterministic. Large images can use significant memory with three decoders active.
 
-After login, a numbered demo menu appears. Choose **1** to upload and categorise: enter the local image path and press Enter at the category prompt for `auto`. The CLI shows validation, upload starting, upload saved with its ID, Python analysis running, and the final saved/suggested category. If analysis fails or is queued, that status is shown explicitly; the image remains saved. Menu upload shows a concise summary; choose analysis/export to inspect the full result.
+After login, a numbered demo menu appears. Choose **1** to upload and categorise: enter the local image path and press Enter at the category prompt for `auto`. At the analysis prompt, press Enter to analyze now or type `--defer` to save and queue only. The CLI shows validation, upload starting, upload saved with its ID, Python analysis running, and the final saved/suggested category. If analysis fails or is queued, that status is shown explicitly; the image remains saved. Menu upload shows a concise summary; choose analysis/export to inspect the full result.
 
-Menu actions cover uploaded images (list, analysis, retry, JSON export, original/thumbnail export, soft delete), batch upload, and your account profile. Deletions require `yes` confirmation. Exports require a new destination file and do not overwrite existing files. Type `menu` to redisplay options or `0` to log out. Existing text commands still work.
+Menu actions cover uploaded images (list, analysis, retry, JSON export, original/thumbnail export, soft delete), batch upload, and your account profile. Deletions require `yes` confirmation. Exports require a new destination file and do not overwrite existing files. Type `menu` to redisplay options or `0` to log out. Use `help` for CLI usage.
 
-This is a demonstration of backend service operations, not an HTTP endpoint client. Upload creation and content upload are combined into one guided action. Session login/logout use the CLI's own process session; registration remains in the web app, and browser-specific CSRF and HTTP health routes are not menu operations. Uploads are identified by UUIDs.
+This is a demonstration of backend service operations, not an HTTP endpoint client. Upload creation and content upload are combined into one guided action. Session login/logout use the CLI's own process session; registration is available through `cli signup` or the web app, and browser-specific CSRF and HTTP health routes are not menu operations. Uploads are identified by UUIDs.
 
-1. Start MySQL with the base schema and an existing registered account. Apply `schema/002_image_uploads.sql` and `schema/003_image_analysis.sql` once, in order, if not already applied. Do not reapply the ALTER script on each startup. The CLI logs in existing accounts; registration is currently through the web app.
+1. Start MySQL with the base schema and an existing registered account. Apply `schema/002_image_uploads.sql` and `schema/003_image_analysis.sql` once, in order, if not already applied. Do not reapply the ALTER script on each startup. The CLI logs in existing accounts; create one with `cli signup` or through the web app.
 
 2. Open PowerShell at `backend/python/image-pipeline` and start Python with the model weights cached from your earlier tests:
 
@@ -109,16 +115,7 @@ This command compiles and packages the application.
 java -jar .\target\api-0.0.1-SNAPSHOT.jar cli login
 ```
 
-6. Enter your existing account email and password (hidden with a Java console; otherwise visible typed input). Then run commands at the `memorypalace>` prompt without `--owner`:
-
-```text
-analyze --image="..\..\python\image-pipeline\tests\test1.jpeg" --category=auto
-status --id=UPLOAD_ID
-process --id=UPLOAD_ID
-logout
-```
-
-Replace `UPLOAD_ID` with the `uploadId` printed by `analyze`. The analysis command waits for one Python attempt and prints the saved result. `logout` exits the Java session; stop Python separately with Ctrl+C when finished.
+6. Enter your account email and password. Choose **1** for single upload or **9** for batch upload, provide the path, and enter `--defer` at the analysis prompt if you want to queue analysis for later. Press Enter there to analyze immediately. Use **3** to view analysis, **4** to retry, and **0** or `logout` to exit. Stop Python separately with Ctrl+C when finished.
 
 ### Why an executable JAR?
 
@@ -128,30 +125,18 @@ The JAR does not include Java itself, MySQL, Python, or model weights. `cli logi
 
 A JAR is convenient for standalone execution, but it is not required during development. You can run the web backend from your IDE or with `mvn spring-boot:run` without packaging first; Java code is still compiled. For the interactive CLI, `java -jar` is the documented route. Hidden password input uses `System.console()` when available; otherwise the CLI uses ordinary typed input.
 
-The authenticated account is fixed for this session; switching requires logout and a new login. Login lasts only for the current process: no password or login token is saved to disk. Direct analyze/process/status commands using `--owner` also prompt for that account's password. When `System.console()` is unavailable, login and commands use ordinary stdin. Password input is visible in that mode, with a notice before the prompt. Password arguments are not supported. The interactive prompt accepts quoted paths, not shell operators or redirection.
+The authenticated account is fixed for this session; switching requires logout and a new login. Login lasts only for the current process: no password or login token is saved to disk. When `System.console()` is unavailable, login and commands use ordinary stdin. Password input is visible in that mode, with a notice before the prompt. Password arguments are not supported. Path prompts accept quoted paths; shell operators and redirection are not supported.
 
 Build from `backend/spring/api` with JDK 21:
 
 ```powershell
 mvn package
-java -jar .\target\api-0.0.1-SNAPSHOT.jar cli --help
+java -jar .\target\api-0.0.1-SNAPSHOT.jar cli help
 ```
 
-Apply schema scripts 002 and 003 first and set `DB_USERNAME`, `DB_PASSWORD`, and optionally `DB_URL`. Set an absolute `STORAGE_ROOT` so web and CLI runs share the same files. Start the Python API in another terminal with `IMAGE_VISION_ENABLED=1` and, for full analysis, `IMAGE_PEOPLE_ENABLED=1`. Then:
+Apply schema scripts 002 and 003 first and set `DB_USERNAME`, `DB_PASSWORD`, and optionally `DB_URL`. Set an absolute `STORAGE_ROOT` so web and CLI runs share the same files. Start the Python API in another terminal with `IMAGE_VISION_ENABLED=1` and, for full analysis, `IMAGE_PEOPLE_ENABLED=1`. Then start `cli login` or `cli signup` and use the numbered menu.
 
-```powershell
-java -jar .\target\api-0.0.1-SNAPSHOT.jar cli analyze "--image=..\..\python\image-pipeline\tests\test1.jpeg" "--owner=your-existing-account@example.com" --category=auto > result.json
-```
-
-This stores the image, queues analysis, attempts it once immediately, persists categorisation and the full response, prints `{uploadId, analysis}`, and exits. `--defer` only saves and queues. Repeating `analyze` creates a new upload; use the returned ID to inspect or retry instead:
-
-```powershell
-java -jar .\target\api-0.0.1-SNAPSHOT.jar cli status --id=UPLOAD_ID --owner=your-existing-account@example.com
-java -jar .\target\api-0.0.1-SNAPSHOT.jar cli process --id=UPLOAD_ID --owner=your-existing-account@example.com
-```
-
-`process` queues a terminal job again or attempts an eligible queued job; it does not bypass an active lease or retry delay. CLI mode does not run the background scheduler. Failed attempts remain persisted for the next CLI call or enabled web worker. JSON goes to stdout and logs to stderr. Exit codes: 0 successful command, 1 runtime/incomplete analysis, 2 invalid CLI arguments. `status` returns 0 even if the stored analysis is failed. CLI help needs neither database nor Python.
-
+Deferred single and batch uploads remain queued. Use menu **4** to process them later, or enable the Spring web worker. CLI mode has no background scheduler. Deferring skips the CLI's immediate analysis attempt; an enabled web worker may still process queued images. Menu **5** exports saved analysis as JSON. Exit codes are 0 for help or normal logout, 1 for signup/login/runtime failure, and 2 for invalid startup arguments. Help needs neither MySQL nor Python.
 
 ## Upload storage
 
