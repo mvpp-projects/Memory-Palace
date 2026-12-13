@@ -1,4 +1,4 @@
-export async function api(path, { method = 'GET', body, signal } = {}) {
+export async function api(path, { method = 'GET', body, signal, emptyResponse = false } = {}) {
   const headers = { Accept: 'application/json' };
   const multipart = body instanceof FormData;
   if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json';
@@ -26,7 +26,7 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
     error.status = response.status;
     throw error;
   }
-  if (response.status === 204) return null;
+  if (response.status === 204 || emptyResponse) return null;
   if (!response.headers.get('content-type')?.includes('application/json')) {
     throw new Error('The API is unavailable. Check that the backend is running.');
   }

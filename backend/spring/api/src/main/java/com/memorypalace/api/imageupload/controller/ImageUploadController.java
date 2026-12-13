@@ -30,6 +30,8 @@ public class ImageUploadController {
         return service.complete(auth.getName(), id, image);
     }
     @GetMapping public List<ImageUploadService.UploadResponse> list(Authentication auth) { return service.list(auth.getName()); }
+    @GetMapping("/categories")
+    public List<ImageUploadService.CategoryResponse> categories(Authentication auth) { return service.categories(auth.getName()); }
     @GetMapping("/{id}/analysis")
     public ImageUploadService.AnalysisResponse analysis(Authentication auth, @PathVariable String id) {
         return service.analysis(auth.getName(), id);

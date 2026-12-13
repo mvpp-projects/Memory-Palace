@@ -22,7 +22,6 @@ import com.memorypalace.api.user.repository.UserAccountRepository;
 @Service
 @Transactional
 public class ImageUploadService {
-    public static final Set<String> CATEGORIES = Set.of("everyday", "travel", "family", "friends", "nature", "celebrations", "food", "pets", "city", "adventure", "art", "work", "quiet");
     private final ImageUploadRepository uploads;
     private final UserAccountRepository users;
     private final ImageStorage storage;
@@ -32,6 +31,12 @@ public class ImageUploadService {
     public record UploadResponse(String id, String status, String uploadUrl, Instant expiresAt,
         String title, String categoryId, Instant createdAt, String thumbnailUrl, String originalUrl,
         String analysisStatus, String suggestedCategoryId, boolean autoCategory) {}
+    public record CategoryResponse(String id, String name, String description) {}
+    @Transactional(readOnly = true)
+    public List<CategoryResponse> categories(String email) {
+        return uploads.readyCategories(email).stream().filter(CategoryIds::isValid).distinct().sorted()
+            .map(id -> new CategoryResponse(id, id, "Memories in " + id)).toList();
+    }
     private UploadResponse response(ImageUpload u) {
         String base = "/api/uploads/" + u.id;
         return new UploadResponse(u.id, u.status, base + "/content", u.expiresAt,
@@ -39,8 +44,11 @@ public class ImageUploadService {
             u.status.equals("ready") ? base + "/original" : null, u.analysisStatus, u.suggestedCategoryId, u.autoCategory);
     }
     public UploadResponse initiate(String email, String filename, String type, long size, String category) {
-        if (!Set.of("image/jpeg", "image/png").contains(type) || size <= 0 || size > LocalImageStorage.MAX_BYTES || !(CATEGORIES.contains(category) || "auto".equals(category)))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a fragment and a JPEG or PNG image up to 20 MB.");
+        if (!Set.of("image/jpeg", "image/png").contains(type) || size <= 0 || size > LocalImageStorage.MAX_BYTES)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a JPEG or PNG image up to 20 MB.");
+        if (!"auto".equals(category) && !(CategoryIds.isValid(category)
+            && uploads.existsByOwner_EmailAndStatusAndCategoryId(email, "ready", category)))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose automatically or select a category from your library.");
         var owner = users.findByEmailIgnoreCase(email).orElseThrow(ImageUploadService::missing);
         return response(uploads.save(new ImageUpload(owner, filename.trim(), type, size, category)));
     }
@@ -93,7 +101,7 @@ public class ImageUploadService {
             u.analysisJson == null ? null : new tools.jackson.databind.ObjectMapper().readTree(u.analysisJson));
     }
     public void retryAnalysis(String email, String id) {
-        var u = uploads.lockOwned(id, email).orElseThrow();
+        var u = uploads.lockOwned(id, email).orElseThrow(ImageUploadService::missing);
         if (!u.status.equals("ready")) throw missing();
         if (u.analysisStatus.equals("running") || u.analysisStatus.equals("queued")) return;
         u.analysisStatus = "queued"; u.analysisAttempts = 0; u.analysisAvailableAt = Instant.now();

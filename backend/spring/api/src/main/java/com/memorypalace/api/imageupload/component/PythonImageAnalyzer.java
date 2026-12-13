@@ -1,5 +1,7 @@
 package com.memorypalace.api.imageupload.component;
 
+import com.memorypalace.api.imageupload.service.CategoryIds;
+
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -90,7 +92,7 @@ public class PythonImageAnalyzer {
                 continue;
             }
             String candidate = value.asString().strip();
-            if (!candidate.isEmpty() && candidate.codePointCount(0, candidate.length()) <= 32) {
+            if (CategoryIds.isValid(candidate)) {
                 return candidate;
             }
         }

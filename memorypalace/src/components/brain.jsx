@@ -402,7 +402,7 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
   // CAMERA MOVE
   // --------------------------------------------------
   // eslint-disable-next-line
-  const moveCameraToView = useCallback((cam, viewIndex, explosionDuration = 0) => {
+  const moveCameraToView = useCallback((cam, viewIndex, explosionDuration = 0, categoryId) => {
     const view = cameraViews[viewIndex];
     if (!view) return false;
 
@@ -447,7 +447,7 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
     move.startZoom = cam.zoom;
     move.targetZoom = view.zoom ?? cam.zoom;
     cameraViewIndex.current = viewIndex;
-    onViewChange?.({ index: viewIndex, name: view.name, total: cameraViews.length, exploded: true });
+    onViewChange?.({ index: viewIndex, name: view.name, total: cameraViews.length, exploded: true, categoryId });
 
     // Let the transition own the camera until its destination is reached.
 
@@ -458,7 +458,7 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
   useEffect(() => {
     if (!requestedView || requestedView === lastRequestedView.current) return;
     lastRequestedView.current = requestedView;
-    if (hasExploded.current) moveCameraToView(camera, requestedView.index);
+    if (hasExploded.current) moveCameraToView(camera, requestedView.index, 0, requestedView.categoryId);
   }, [requestedView, camera, moveCameraToView]);
 
   // --------------------------------------------------
@@ -711,7 +711,7 @@ export function Brain({ onViewChange, onFragmentSelect, requestedView, selectedI
       action.play();
 
       hasExploded.current = true;
-      moveCameraToView(camera, 0, clip.duration / action.getEffectiveTimeScale());
+      moveCameraToView(camera, requestedView?.index ?? 0, clip.duration / action.getEffectiveTimeScale(), requestedView?.categoryId);
     }
 
     // --------------------------------------------------

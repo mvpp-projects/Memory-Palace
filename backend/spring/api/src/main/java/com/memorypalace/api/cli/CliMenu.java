@@ -42,6 +42,7 @@ final class CliMenu {
               5  Export analysis as JSON
               6  Save original or thumbnail
               7  Delete uploaded image
+             10  Semantic image search
 
             ACCOUNT AND BATCH TOOLS
               8  View account
@@ -65,13 +66,24 @@ final class CliMenu {
             case "7" -> deleteImage(uploads);
             case "8" -> showAccount();
             case "9" -> batch(uploads);
+            case "10" -> searchImages();
             default -> io.printf("Unknown menu choice.%n");
+        }
+    }
+
+    private void searchImages() throws IOException {
+        var result = context.getBean(com.memorypalace.api.imageupload.service.ImageSearchService.class)
+                .search(owner, required("Describe the image: "), 20);
+        io.printf("%d semantic matches, showing %d.%n", result.totalMatches(), result.results().size());
+        for (var hit : result.results()) {
+            io.printf("Upload ID: %s | %s | score=%.3f | category=%s%n  %s%n",
+                    hit.id(), hit.title(), hit.score(), hit.categoryId(), hit.snippet());
         }
     }
 
     private void uploadImage() throws IOException {
         String path = unquotePath(required("Image path: "));
-        String category = ask("Category [auto]: ");
+        String category = ask("Category from your library [auto]: ");
         if (category.isBlank()) {
             category = "auto";
         }

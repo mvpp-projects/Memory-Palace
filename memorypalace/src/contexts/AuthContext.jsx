@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { api } from '../services/api.mjs';
 import { clearPhotos } from '../components/fragmentPhotos.mjs';
+import { clearCategories } from '../services/categories.mjs';
 
 const AuthContext = createContext(null);
 
@@ -25,6 +26,7 @@ export function AuthProvider({ children }) {
     if (register) await api('/auth/register', { method: 'POST', body: { email, password, displayName } });
     const account = await api('/auth/login', { method: 'POST', body: { email, password } });
     clearPhotos();
+    clearCategories();
     setUser(account);
     setError('');
     setStatus('authenticated');
@@ -36,6 +38,7 @@ export function AuthProvider({ children }) {
       if (failure.status !== 401) { setError(failure.message); return false; }
     }
     clearPhotos();
+    clearCategories();
     setUser(null);
     setError('');
     setStatus('anonymous');

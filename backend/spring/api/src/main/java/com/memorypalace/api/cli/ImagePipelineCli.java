@@ -68,6 +68,8 @@ public final class ImagePipelineCli {
     @EnableJpaRepositories("com.memorypalace.api")
     @Import({
         ImageUploadService.class,
+        com.memorypalace.api.imageupload.service.ImageSearchService.class,
+        com.memorypalace.api.imageupload.service.LocalEmbeddings.class,
         LocalImageStorage.class,
         ImageAnalysisJobs.class,
         PythonImageAnalyzer.class,

@@ -23,7 +23,21 @@ The in-memory image cache is cleared at login/logout, and the retained palace un
 
 ## Verification
 
-Run `./mvnw.cmd clean package` with JDK 21 to compile and package the application. Java tests and test dependencies have been removed.
+Run `./mvnw.cmd clean package` with JDK 21 to test and package the application. Search tests include a real local embedding-model paraphrase check; MySQL and Python are not required for these tests.
+
+## Semantic image search in Java
+
+CLI menu **10** searches the logged-in user's analyzed images. Try `someone strolling through woodland` or `people wearing red shirts`.
+
+The authenticated API is `GET /api/uploads/search?q=people%20walking%20outside&limit=20&minScore=0.3`. The query must contain 1–500 characters, limit is 1–100, and minScore is 0–1. Responses include the model name, threshold, total matches, and ranked results with upload IDs, image URLs, cosine similarity scores, source field names, and a context snippet. Scores are similarities, not confidence probabilities; source fields identify the best matching chunk, not a generated explanation. Empty results are valid. Tune the threshold on your own photos.
+
+Java extracts descriptive text from saved `analysis_json`: captions, scene, setting, objects, activities, visible text, categories, and people's clothing/accessories/posture/activity. Pipeline diagnostics, detection coordinates, and uncertainty lists are excluded. Missing or malformed JSON is skipped; usable partial analysis remains searchable. No re-analysis or database migration is required for existing JSON.
+
+The bundled quantized all-MiniLM-L6-v2 model runs through ONNX in the Java process. See [LangChain4j's in-process model documentation](https://docs.langchain4j.dev/integrations/embedding-models/in-process/). Maven downloads the model and native runtime at build time; search needs no API key, Python, or external inference server. Model initialization occurs on the first search. On Windows, use a JDK with Microsoft Visual C++ runtime 14.40 or newer if ONNX reports a DLL initialization failure.
+
+This initial implementation chunks context, embeds the query and chunks, and ranks by the best chunk's cosine similarity. A bounded, process-local cache stores up to 4,096 vectors keyed by text hashes. Changed analysis naturally uses new keys; restarts rebuild the cache. Every search reads only the authenticated owner's ready uploads, so deleted images cannot be returned from the cache. This scans the user's library and can be slow on the first search or for large libraries; persistent vectors and indexed retrieval are future work. English retrieval is the initial target.
+
+In the frontend, open **Filters**, enter a description, and press **Search** or Enter. Results open in the collection, ordered by **Best match**, with context snippets. Search excludes sample photos and retrieves up to 100 matches; fragment, year, location, and favorite filters apply to those results. The UI reports when the result set is capped. Clear search restores normal browsing. New uploads require completed/usable analysis before they can appear; rerun search after analysis finishes. Pending requests are cancelled when replaced, cleared, or unmounted.
 
 ## Remaining work
 
@@ -37,13 +51,19 @@ Run `./mvnw.cmd clean package` with JDK 21 to compile and package the applicatio
 
 ## Python analysis and automatic categories
 
-Upload completion queues analysis atomically with the upload records. Set `IMAGE_ANALYSIS_ENABLED=true` to run the dedicated single-thread background worker. It sends the original bytes to `IMAGE_ANALYSIS_PYTHON_URL` (default `http://127.0.0.1:8001`) outside a database transaction. Start the Python service with vision enabled and its weights cached first. Person detection/descriptions are requested by default: enable `IMAGE_PEOPLE_ENABLED=1` in Python, or set `IMAGE_ANALYSIS_INCLUDE_PEOPLE=false` in Java for scene-only categorisation.
+Upload completion queues analysis atomically with the upload records. The dedicated single-thread background worker runs by default in the Spring web backend. Set `IMAGE_ANALYSIS_ENABLED=false` only to pause automatic processing. Restart Spring after changing this setting; starting Python alone does not start the queue worker. It sends the original bytes to `IMAGE_ANALYSIS_PYTHON_URL` (default `http://127.0.0.1:8001`) outside a database transaction. Start the Python service with vision enabled and its weights cached first. Person detection/descriptions are requested by default: enable `IMAGE_PEOPLE_ENABLED=1` in Python, or set `IMAGE_ANALYSIS_INCLUDE_PEOPLE=false` in Java for scene-only categorisation.
 
 The queue has a 15-minute claim lease, a 10-minute request timeout, and at most three attempts with 30/60-second retry delays. An expired claim can be recovered after a restart. A claim token prevents stale results from overwriting newer attempts. Deleted images discard late results. Python's busy responses are retried like other request failures. Run one Java worker instance per local GPU for the initial setup.
 
 Submit `categoryId: "auto"` to opt into automatic placement. The initial category is `everyday`; a valid vision result replaces it with the first nonblank free-form category suggestion (up to 32 characters, matching the existing database columns). Categories are no longer restricted to the predefined list. Python requests the most relevant suggestion first; Java preserves that order. Empty suggestions leave the existing category unchanged. Manual upload categories still use the predefined list. The frontend fragment navigation still uses its fixed categories; arbitrary categories are retained in API responses and analysis JSON for future search. User-selected categories are preserved, while `suggestedCategoryId` exposes the model's primary suggestion. All suggested categories and the entire Python response (EXIF, people, context, versions, unknown future fields) remain in `analysis_json`. Partial outputs are retained and retried; later successful output replaces the snapshot, rather than keeping attempt history.
 
-`GET /api/uploads/{id}/analysis` returns status, attempts, error code, primary suggestion, and full output. `POST /api/uploads/{id}/analysis/retry` queues existing/unprocessed or failed images (requires session and CSRF). Both routes enforce ownership. Upload listings also expose analysis status and suggested category. Existing images are not automatically backfilled. The frontend still needs to offer `auto` and refresh/poll for results; this change implements the backend contract.
+`GET /api/uploads/{id}/analysis` returns status, attempts, error code, primary suggestion, and full output. `POST /api/uploads/{id}/analysis/retry` queues existing/unprocessed or failed images (requires session and CSRF). Both routes enforce ownership. Upload listings also expose analysis status and suggested category. Existing images are not automatically backfilled. Existing queued jobs are picked up after the worker starts; failed jobs need **Retry analysis**. A running job interrupted by a restart can wait for its 15-minute lease to expire before being reclaimed.
+
+Both frontend upload dialogs offer **Choose automatically** alongside manual fragments. Uploads from All memories default to automatic categorization; uploads from a fixed fragment default to that fragment. Automatic uploads initially appear in Everyday. While analysis is queued/running, the active library refreshes every five seconds (paused in hidden browser tabs), replacing saved category/status data while preserving session favorites. Generated categories appear in the library's Fragment filter; the 3D brain retains its fixed fragment layout. **Refresh library** also retrieves changes made by the CLI or another browser.
+
+Open an uploaded photo to inspect its analysis status, attempts, suggested categories, caption, objects, activities, available capture metadata, and full output. **Analyze photo** queues older unprocessed uploads; **Retry analysis** queues failed ones. The details view polls pending analysis and supports downloading the analysis JSON, original image, and thumbnail. **Delete photo** asks for confirmation and removes the photo from the collection and current search results after the server confirms deletion. Sample images do not offer server operations.
+
+The Python analysis service and the Java web backend with its default-enabled worker must be running for queued web uploads/retries to finish. The UI does not start these services. Manual category choices are retained even when analysis suggests a different category. Search must be submitted again to discover newly analyzed photos.
 
 ## Standalone Java CLI
 

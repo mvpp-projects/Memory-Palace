@@ -19,4 +19,7 @@ public interface ImageUploadRepository extends JpaRepository<ImageUpload, String
     Optional<ImageUpload> lockOwned(@Param("id") String id, @Param("email") String email);
     Optional<ImageUpload> findByIdAndOwner_Email(String id, String email);
     List<ImageUpload> findByOwner_EmailAndStatusOrderByCreatedAtDesc(String email, String status);
+    @Query("select distinct u.categoryId from ImageUpload u where u.owner.email = :email and u.status = 'ready' order by u.categoryId")
+    List<String> readyCategories(@Param("email") String email);
+    boolean existsByOwner_EmailAndStatusAndCategoryId(String email, String status, String categoryId);
 }

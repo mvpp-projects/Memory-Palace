@@ -27,9 +27,11 @@ export default function PhotoUploadModal({ categoryLabel, categoryId, categories
       {categories && <label className="photo-upload-dialog__category">Save to fragment
         <select value={categoryId} disabled={uploading} onChange={event => onCategoryChange(event.target.value)}>
           <option value="">Choose a fragment</option>
+          <option value="auto">Choose automatically</option>
           {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
         </select>
       </label>}
+      {categoryId === 'auto' && <p className="photo-upload-dialog__copy">Your photos will be grouped into categories after analysis finishes.</p>}
       <button type="button" className={`photo-upload-dialog__dropzone${dragging ? ' is-dragging' : ''}`} disabled={uploading}
         onClick={() => input.current?.click()}
         onDragOver={event => { event.preventDefault(); setDragging(true); }}

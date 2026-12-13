@@ -18,9 +18,9 @@ def create_app(pipeline=None):
             model_id=os.getenv("IMAGE_MODEL_ID", "Qwen/Qwen3-VL-8B-Instruct"),
             revision=os.getenv("IMAGE_MODEL_REVISION", "main"),
             local_files_only=True,
-        ) if os.getenv("IMAGE_VISION_ENABLED", "0") == "1" else None
-        detector = PersonDetector(tiled=os.getenv("IMAGE_PEOPLE_TILES", "0") == "1",
-            threshold=float(os.getenv("IMAGE_PERSON_THRESHOLD", "0.5"))) if os.getenv("IMAGE_PEOPLE_ENABLED", "0") == "1" else None
+        ) if os.getenv("IMAGE_VISION_ENABLED", "1") == "1" else None
+        detector = PersonDetector(tiled=os.getenv("IMAGE_PEOPLE_TILES", "1") == "1",
+            threshold=float(os.getenv("IMAGE_PERSON_THRESHOLD", "0.5"))) if os.getenv("IMAGE_PEOPLE_ENABLED", "1") == "1" else None
         pipeline = Pipeline(vision, os.getenv("IMAGE_METADATA_BACKEND", "auto"), detector)
     app = FastAPI(title="Memory Palace Image Pipeline", version="0.1.0")
     gate = threading.Lock()

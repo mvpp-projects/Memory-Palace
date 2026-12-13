@@ -42,8 +42,15 @@ class PersonObservation(Contract):
 Category = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)]
 
 
+class EventObservation(Contract):
+    label: Category
+    likelihood: Literal["likely", "possible"]
+    evidence: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]] = Field(min_length=1, max_length=5)
+
+
 class Context(Contract):
-    caption: str = Field(max_length=1200)
+    caption: str = Field(max_length=2400, description="A grounded multi-sentence narrative of the scene, actions, interactions and likely occasion.")
+    events: list[EventObservation] = Field(default_factory=list, max_length=3, description="Likely or possible occasions, each supported by visible evidence; empty when no occasion is supported. Likelihood is a model assessment, not a probability.")
     scene: str | None
     setting: Literal["indoor", "outdoor", "mixed", "unknown"]
     objects: list[str] = Field(max_length=50)
@@ -112,7 +119,7 @@ class PersonDetection(Contract):
 
 
 class Analysis(Contract):
-    schema_version: str = "1.4"
+    schema_version: str = "1.5"
     pipeline_version: str = "0.1.0"
     image_sha256: str
     status: Literal["complete", "partial", "failed"]
