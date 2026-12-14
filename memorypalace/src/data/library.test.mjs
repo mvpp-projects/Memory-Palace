@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { categories, filterPhotos } from './library.js';
+import { filterPhotos } from './library.js';
 
 const scenes = [
   ['Alpine escape', 'Lake trail', 'Mountain light', 'Travel journal', 'travel,landscape'],
@@ -18,6 +18,7 @@ const scenes = [
   ['Still water', 'First light', 'Time to pause', 'A peaceful evening', 'quiet,landscape'],
 ];
 
+const categories = scenes.map((scene, sceneIndex) => ({ id: scene[4].split(',')[0], sceneIndex }));
 const photos = categories.flatMap((category) =>
   Array.from({ length: 4 }, (_, index) => ({
     id: `${category.id}-${index + 1}`,

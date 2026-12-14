@@ -31,7 +31,7 @@ public class ImageUpload {
     public ImageUpload(UserAccount owner, String filename, String type, long size, String category) {
         id = UUID.randomUUID().toString(); this.owner = owner; this.filename = filename;
         mediaType = type; sizeBytes = size; autoCategory = "auto".equals(category);
-        categoryId = autoCategory ? "everyday" : category; status = "pending";
+        categoryId = autoCategory ? "" : category; status = "pending";
         createdAt = Instant.now(); expiresAt = createdAt.plusSeconds(900);
     }
 }

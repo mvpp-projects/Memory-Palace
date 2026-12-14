@@ -12,7 +12,7 @@ export const getPhotos = () => photos;
 const notify = () => listeners.forEach(listener => listener());
 export const asPhoto = upload => ({
   id: upload.id, src: upload.thumbnailUrl, originalSrc: upload.originalUrl, title: upload.title,
-  categoryIds: [upload.categoryId], takenAt: upload.createdAt.slice(0, 10),
+  categoryIds: upload.categoryId ? [upload.categoryId] : [], takenAt: upload.createdAt.slice(0, 10),
   location: 'Not specified', people: [], tags: [], favorite: false, uploaded: true,
   analysisStatus: upload.analysisStatus ?? 'not_requested',
   suggestedCategoryId: upload.suggestedCategoryId ?? null, autoCategory: upload.autoCategory ?? false,

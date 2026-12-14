@@ -58,7 +58,7 @@ test('rejects unsupported formats before requesting an upload', async t => {
 
 test('automatic uploads retain analysis state and refresh replaces category while preserving favorites', async t => {
   clearPhotos();
-  const queued = { ...ready, categoryId: 'everyday', autoCategory: true, analysisStatus: 'queued' };
+  const queued = { ...ready, categoryId: '', autoCategory: true, analysisStatus: 'queued' };
   const complete = { ...queued, categoryId: 'woodland', suggestedCategoryId: 'woodland', analysisStatus: 'complete' };
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     if (url.endsWith('/csrf')) return Response.json({ token: 'token' });
@@ -71,6 +71,7 @@ test('automatic uploads retain analysis state and refresh replaces category whil
   });
   assert.equal(await addPhotos('auto', [file()]), '');
   assert.equal(getPhotos()[0].analysisStatus, 'queued');
+  assert.deepEqual(getPhotos()[0].categoryIds, []);
   toggleUploadedFavorite(ready.id);
   await loadPhotos();
   assert.deepEqual(getPhotos()[0].categoryIds, ['woodland']);

@@ -29,7 +29,7 @@ function PhotoDetails({ photo, categories, onClose, onFavorite, onDelete }) {
         <dt>{photo.uploaded ? 'Uploaded' : 'Date taken'}</dt><dd>{photo.takenAt}</dd>
         <dt>Location</dt><dd>{photo.location}</dd>
         <dt>People</dt><dd>{photo.people.join(', ') || 'No people tagged'}</dd>
-        <dt>Categories</dt><dd>{photo.categoryIds.map(id => categories.find(c => c.id === id)?.name ?? id).join(', ')}</dd>
+        <dt>Categories</dt><dd>{photo.categoryIds.map(id => categories.find(c => c.id === id)?.name ?? id).join(', ') || 'Not categorized yet'}</dd>
         <dt>Tags</dt><dd>{photo.tags.join(', ')}</dd>
       </dl>
       {photo.snippet && <p className="search-context">{photo.snippet}</p>}

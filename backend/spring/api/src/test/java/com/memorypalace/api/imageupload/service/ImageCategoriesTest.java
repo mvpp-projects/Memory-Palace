@@ -63,6 +63,7 @@ class ImageCategoriesTest {
         when(uploads.save(any(ImageUpload.class))).thenAnswer(call -> call.getArgument(0));
         var result = service.initiate("owner", "photo.jpg", "image/jpeg", 100, "auto");
         assertTrue(result.autoCategory());
+        assertEquals("", result.categoryId());
         verify(uploads, never()).existsByOwner_EmailAndStatusAndCategoryId(any(), any(), any());
     }
 
