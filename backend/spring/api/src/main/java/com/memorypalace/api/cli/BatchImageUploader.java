@@ -1,6 +1,6 @@
 package com.memorypalace.api.cli;
 
-import com.memorypalace.api.upload.ImageUploadService;
+import com.memorypalace.api.imageupload.service.ImageUploadService;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;

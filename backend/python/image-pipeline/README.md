@@ -59,6 +59,8 @@ curl.exe --request POST 'http://127.0.0.1:8001/v1/analyze?include_vision=false&i
 
 ## Local API for the Java background worker
 
+The API enables Qwen vision, person detection, and tiled detection by default. Start it with the command below; no enablement environment variables are needed. Vision dependencies and cached model weights are still required for inference. To disable a feature, explicitly set `IMAGE_VISION_ENABLED`, `IMAGE_PEOPLE_ENABLED`, or `IMAGE_PEOPLE_TILES` to `0` before starting the server. Models load lazily when requested; request flags still control which stages run (`include_people` and `describe_people` default to false for direct API calls).
+
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn image_pipeline.api:create_app --factory --host 127.0.0.1 --port 8001 --workers 1
 curl.exe --request POST 'http://127.0.0.1:8001/v1/analyze?include_vision=false' --header 'Content-Type: application/octet-stream' --data-binary '@C:\photos\example.jpg'
@@ -94,7 +96,7 @@ Qwen's AutoProcessor also initializes a video processor, so `torchvision` is req
 
 Set `IMAGE_MODEL_ID`, `IMAGE_MODEL_REVISION`, and `IMAGE_METADATA_BACKEND` for the API; CLI equivalents are `--model`, `--revision`, and `--metadata-backend`. Pin a model commit through the revision option for reproducibility. The resolved model commit is included when available. Dependency ranges are declared in pyproject.toml; this is not yet a locked GPU environment.
 
-Context contains captions, scene/setting, visible objects, activities, text, people observations, suggested categories, and uncertainties. Output is validated against a strict Pydantic schema. Invalid/truncated model JSON fails the vision stage. Model suggestions are not verified facts or calibrated confidence estimates. The schema intentionally excludes inferred identity, demographic traits, and family/friend relationships. Scene-level people entries describe clothing/action/position; the separate person detection stage supplies boxes. Face embeddings and cross-image identity grouping remain future work.
+Context contains multi-sentence captions, evidence-backed likely/possible events, scene/setting, visible objects, activities, text, people observations, suggested categories, and uncertainties. Output is validated against a strict Pydantic schema. Invalid/truncated model JSON fails the vision stage. Model suggestions are not verified facts or calibrated confidence estimates. The schema intentionally excludes inferred identity, demographic traits, and family/friend relationships. Scene-level people entries describe clothing/action/position; the separate person detection stage supplies boxes. Face embeddings and cross-image identity grouping remain future work.
 
 ## Contract and integration
 
@@ -111,4 +113,11 @@ Generation now uses compact unique-list instructions, a mild repetition penalty,
 
 Duplicate suppression also removes highly contained boxes (at least 85% of the smaller box) when horizontal centers are within 20% of the smaller width. This targets tile fragments but can suppress genuinely overlapping people; inspect crowded images. It does not identify the same person across photos.
 
-Person attributes include an optional `face` object with visibility, face shape, hair, eyebrows, eyes, nose, mouth, facial hair, eyewear, visible expression, and distinctive visible features. Unresolved details remain null. This uses the person crop, not a separate face detector; distant faces cannot acquire real detail through resizing. Schema version is 1.3, scene prompt version 2, and person prompt version 3. These changes have unit coverage; GPU quality must be evaluated locally.
+Person attributes include an optional `face` object with visibility, face shape, hair, eyebrows, eyes, nose, mouth, facial hair, eyewear, visible expression, and distinctive visible features. Unresolved details remain null. This uses the person crop, not a separate face detector; distant faces cannot acquire real detail through resizing. Schema version is 1.5, scene prompt version 4, and person prompt version 3. These changes have unit coverage; GPU quality must be evaluated locally.
+
+
+### Rich scene and event context
+
+Scene analysis requests a 4?6 sentence narrative when supported by the image, covering setting, actions, interactions, background details, and a qualified interpretation of the occasion. Simple or unclear images may receive shorter descriptions. `context.events` contains up to three objects with `label`, `likelihood` (`likely` or `possible`), and nonempty visible `evidence`. Examples include a get-together, party, shared meal, picnic, or meeting; these are suggestions, not a fixed taxonomy. Ambiguous occasions remain qualified, and no supported occasion produces an empty events array. Older stored outputs without events remain readable.
+
+Scene generation allows 3072 output tokens; person descriptions retain 2048. Restart the Python server to load the updated prompt. Previously stored analyses are unchanged and need a fresh analysis to gain this context. Prompt changes and schema validation do not guarantee model accuracy; inspect real-image results locally.

@@ -1,0 +1,9 @@
+%% CLI system-context view: the local command-line flow is shown independently from the GUI.
+%% Local Python analysis remains inside Memory Palace; no external runtime AI provider is shown.
+%%{init: {"theme":"base","themeVariables":{"background":"#ffffff","primaryColor":"#fff1f2","primaryTextColor":"#7f1d1d","primaryBorderColor":"#dc2626","secondaryColor":"#ffffff","tertiaryColor":"#fee2e2","lineColor":"#dc2626","textColor":"#7f1d1d"}}}%%
+flowchart LR
+    operator["Local CLI user<br/>Person with an account and local backend access"]
+    palace["Memory Palace<br/>CLI application flow<br/>Stores photos and analyzes images with local AI"]
+
+    operator -->|"Signs in, batch uploads, manages images<br/>and runs image analysis"| palace
+    palace -->|"Returns upload outcomes, library data,<br/>analysis, category suggestions and exports"| operator

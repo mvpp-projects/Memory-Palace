@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 from .schemas import Context, PersonAttributes
 
-PROMPT_VERSION = "2"
+PROMPT_VERSION = "4"
 
 
 def parse_output(raw, schema):
@@ -54,9 +54,24 @@ class QwenVision:
 
     def analyze(self, image):
         return self._infer(image, Context,
-            "Describe only visible evidence. People entries are observations, not reliable counts. "
+            "Analyze the whole scene and explain what is happening, rather than just listing objects. "
+            "Write caption as 4-6 informative sentences when the image supports that detail; use fewer for simple "
+            "or unclear images rather than inventing detail. Describe the setting, main action, how people "
+            "interact with one another and objects, and relevant background details. "
+            "Include events in every response: up to 3 distinct likely or possible occasions with visible "
+            "evidence for each, or an empty array if none is supported. Consider get-together, party, shared meal, "
+            "picnic, meeting, performance, outing, or other occasions only when supported. "
+            "For example, people conversing around snacks can suggest a get-together; decorations and a cake "
+            "may suggest a party. A group alone does not establish a party, and a cake alone does not establish "
+            "a birthday. Prefer a broad occasion over an unsupported specific event. Do not copy these examples "
+            "unless their evidence is actually visible. Explain the likely occasion in the caption using "
+            "qualified language and record ambiguity or plausible alternatives in uncertainties. "
+            "Do not infer family/friend relationships, an event's exact purpose, or actions before or after "
+            "the photographed moment. Describe only visible evidence. People entries are observations, not reliable counts. "
             "Summarize at most 5 people; do not enumerate a crowd. Use at most 15 unique objects, "
             "5 activities, 5 categories and 5 uncertainties. Never repeat an array item. "
+            "Suggest concise, descriptive free-form categories based on visible content, most relevant first. "
+            "You are not limited to a predefined category list. Each category must be at most 32 characters. "
             "Categories are suggestions. Do not guess capture date or geographic coordinates.")
 
     def describe_person(self, image, source_size=None):
@@ -100,7 +115,7 @@ class QwenVision:
             config = deepcopy(self.model.generation_config)
             config.do_sample = False
             config.temperature, config.top_p, config.top_k = 1.0, 1.0, 50
-            config.max_new_tokens = 2048
+            config.max_new_tokens = 3072 if schema is Context else 2048
             config.repetition_penalty = 1.05
 
             def generate(attempt):

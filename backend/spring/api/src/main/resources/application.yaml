@@ -3,8 +3,8 @@ spring:
     name: api
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/memory_palace}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:1234}
   servlet:
     multipart:
       max-file-size: 20MB
@@ -29,6 +29,6 @@ storage:
   root: ${STORAGE_ROOT:./data/images}
 
 analysis:
-  enabled: ${IMAGE_ANALYSIS_ENABLED:false}
+  enabled: ${IMAGE_ANALYSIS_ENABLED:true}
   python-url: ${IMAGE_ANALYSIS_PYTHON_URL:http://127.0.0.1:8001}
   include-people: ${IMAGE_ANALYSIS_INCLUDE_PEOPLE:true}

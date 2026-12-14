@@ -1,0 +1,37 @@
+%% Simplified activity diagram expressed with Mermaid flowchart notation.
+%% Scope: authenticated upload and optional asynchronous analysis; no callback.
+%%{init: {"theme":"base","themeVariables":{"background":"#ffffff","primaryColor":"#fff1f2","primaryTextColor":"#7f1d1d","primaryBorderColor":"#dc2626","secondaryColor":"#ffffff","tertiaryColor":"#fee2e2","lineColor":"#dc2626","textColor":"#7f1d1d"}}}%%
+flowchart TD
+    start(["Start"]) --> credentials["Sign in through web or CLI"]
+    credentials --> authenticated{"Authentication succeeds?"}
+    authenticated -->|No| loginError["Display authentication error"]
+    loginError --> credentials
+    authenticated -->|Yes| choose["Choose image and category<br/>CLI or API can request auto"]
+    choose --> initiate["Validate upload metadata<br/>Create pending upload with expiry"]
+    initiate --> content["Submit image content<br/>Web mutations require CSRF"]
+    content --> valid{"Owned, pending, unexpired<br/>and valid image content?"}
+    valid -->|No| uploadError["Return upload error"]
+    uploadError --> choose
+    valid -->|Yes| save["Save original and generate thumbnail"]
+    save --> commit{"Database commit succeeds?"}
+    commit -->|No| rollback["Attempt cleanup of newly stored files<br/>Return failure"]
+    rollback --> choose
+    commit -->|Yes| queued["Upload ready; analysis queued<br/>Image available before analysis finishes"]
+    queued --> runner{"Enabled worker or explicit CLI analysis?"}
+    runner -->|No| pending(["Remains queued until a runner is available"])
+    runner -->|Yes| claim["Claim eligible job<br/>Increment attempt and set 15-minute lease"]
+    claim --> request["Java sends original bytes to Python<br/>Waits for response up to 10 minutes"]
+    request --> python["Python validates image and extracts metadata<br/>Optional person detection and descriptions<br/>Scene analysis and category suggestions"]
+    python --> response{"Usable HTTP response,<br/>matching hash and schema?"}
+    response -->|No| requestError["Record request failure"]
+    response -->|Yes| result["Read full JSON, completion status<br/>and first valid category suggestion"]
+    requestError --> current{"Claim token current and upload ready?"}
+    result --> current
+    current -->|No| discard(["Discard stale or deleted-upload result"])
+    current -->|Yes| persist["Save available JSON and category suggestion<br/>Apply suggestion only when auto is selected"]
+    persist --> complete{"Analysis complete?"}
+    complete -->|Yes| success(["Mark complete"])
+    complete -->|No| attempts{"Fewer than 3 attempts?"}
+    attempts -->|Yes| retry["Queue retry after 30 or 60 seconds<br/>Image remains available"]
+    retry --> runner
+    attempts -->|No| failed(["Mark failed; retain image and available results<br/>Explicit retry can reset attempts"])

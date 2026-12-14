@@ -5,14 +5,14 @@
   border: 1px solid rgba(34, 217, 255, 0.32);
   border-radius: 18px;
   color: #e8f7ff;
-  background: #0b1421;
+  background: #0d1726;
   box-shadow: 0 24px 90px rgba(0, 0, 0, 0.62), 0 0 36px rgba(34, 217, 255, 0.1);
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: inherit;
 }
 .photo-upload-dialog::backdrop { background: rgba(2, 6, 14, 0.76); backdrop-filter: blur(7px); }
 .photo-upload-dialog__content { position: relative; padding: 30px; }
-.photo-upload-dialog__close { position: absolute; top: 18px; right: 20px; width: 34px; height: 34px; border: 1px solid rgba(255,255,255,.15); border-radius: 50%; background: transparent; color: #dff7ff; font-size: 22px; cursor: pointer; }
-.photo-upload-dialog__content .eyebrow { margin: 0 0 8px; color: #22d9ff; font-size: 11px; letter-spacing: .12em; }
+.photo-upload-dialog__close { position: absolute; top: 18px; right: 20px; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; line-height: 1; border: 1px solid rgba(255,255,255,.15); border-radius: 50%; background: transparent; color: #dff7ff; font-size: 22px; cursor: pointer; }
+.photo-upload-dialog__content .eyebrow { margin: 0 40px 8px 0; color: #22d9ff; font-size: 10px; letter-spacing: .12em; overflow-wrap: anywhere; }
 .photo-upload-dialog h2 { margin: 0; font-size: 26px; }
 .photo-upload-dialog__copy { margin: 8px 0 22px; color: #9db2c2; font-size: 14px; }
 .photo-upload-dialog__category { display: grid; gap: 7px; margin: 0 0 16px; color: #9db2c2; font-size: 12px; }
@@ -28,7 +28,7 @@
 .photo-upload-dialog__files button { flex: none; border: 0; background: none; color: #9db2c2; font-size: 20px; cursor: pointer; }
 .photo-upload-dialog__error { color: #ffaaa2; font-size: 13px; }
 .photo-upload-dialog__actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
-.photo-upload-dialog__actions button { border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 13px; cursor: pointer; }
+.photo-upload-dialog__actions button { min-height: 38px; border-radius: 10px; padding: 9px 16px; font: inherit; font-size: 12px; cursor: pointer; }
 .photo-upload-dialog__cancel { border: 1px solid rgba(255,255,255,.2); background: transparent; color: #c7d5df; }
 .photo-upload-dialog__submit { border: 1px solid #22d9ff; background: #22d9ff; color: #06111a; font-weight: 700 !important; }
 .photo-upload-dialog__submit:disabled { opacity: .45; cursor: not-allowed; }

@@ -42,7 +42,7 @@ def test_phone_details_from_real_exif(tmp_path):
     assert result.metadata.software == "Camera software 1.0"
     assert result.metadata.lens_make == "Example lens maker"
     assert result.metadata.lens_model == "Wide camera"
-    assert result.schema_version == "1.3"
+    assert result.schema_version == "1.5"
 
 
 def test_capture_time_offset_and_subseconds():
@@ -110,10 +110,26 @@ def context_data():
                 visible_text=[], people=[], suggested_categories=[], uncertainties=[])
 
 
-def test_context_validation_rejects_invented_fields_and_relationship_categories():
+def test_context_validation_accepts_free_form_categories():
     data = context_data()
     assert isinstance(parse_context("```json\n" + json.dumps(data) + "\n```"), Context)
-    data["suggested_categories"] = ["family"]
+    data["suggested_categories"] = ["  street photography  ", "graduation ceremony", "family"]
+    assert parse_context(json.dumps(data)).suggested_categories == [
+        "street photography", "graduation ceremony", "family"]
+    assert "enum" not in Context.model_json_schema()["properties"]["suggested_categories"]["items"]
+
+
+@pytest.mark.parametrize("category", ["", "   ", "x" * 33, 123])
+def test_context_validation_rejects_invalid_category_labels(category):
+    data = context_data()
+    data["suggested_categories"] = [category]
+    with pytest.raises(ValueError):
+        parse_context(json.dumps(data))
+
+
+def test_context_validation_rejects_invented_fields_and_incomplete_output():
+    data = context_data()
+    data["invented"] = True
     with pytest.raises(ValueError):
         parse_context(json.dumps(data))
     with pytest.raises(ValueError):
@@ -202,3 +218,27 @@ def test_pixel_limit_and_unsupported_format(tmp_path, monkeypatch):
         image.save(tmp_path / "image.gif", "GIF")
     with pytest.raises(InvalidImage):
         Pipeline().analyze(tmp_path / "image.gif", False)
+
+
+def test_event_context_round_trip_and_legacy_compatibility():
+    data = context_data()
+    assert parse_context(json.dumps(data)).events == []
+    data["caption"] = "People sit around a table with snacks. Several are turned toward one another. This may be a get-together. The exact occasion is unclear."
+    data["events"] = [{"label": "get-together", "likelihood": "possible",
+                       "evidence": ["People gathered around a table with snacks"]}]
+    result = parse_context(json.dumps(data))
+    assert result.events[0].label == "get-together"
+    assert parse_context(result.model_dump_json()) == result
+
+
+@pytest.mark.parametrize("event", [
+    {"label": "party", "likelihood": "certain", "evidence": ["cake"]},
+    {"label": "party", "likelihood": "possible", "evidence": []},
+    {"label": "party", "likelihood": "possible", "evidence": [" "]},
+    {"label": "party", "likelihood": "possible", "evidence": ["cake"], "host": "Alice"},
+])
+def test_events_require_evidence_and_reject_unsupported_fields(event):
+    data = context_data()
+    data["events"] = [event]
+    with pytest.raises(ValueError):
+        parse_context(json.dumps(data))
